@@ -7,6 +7,7 @@ const cache = await createWorkersResponseStoreSelfContainedConfig({
 });
 
 export default defineConfig({
+  accountId: "155588e6fa575d7eb41f807a7396fec5",
   worker: defineWorker({
     ...cache,
     name: "my-chess-tour-staging",
