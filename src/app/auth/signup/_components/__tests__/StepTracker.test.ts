@@ -129,4 +129,31 @@ describe("StepTracker", () => {
     });
     expect(doneConnector).not.toBeNull();
   });
+
+  it("is an ordered list labelled as the sign-up progress", () => {
+    const result = StepTracker({ steps: threeSteps }) as unknown as {
+      type: string;
+      props: Record<string, unknown>;
+    };
+    expect(result.type).toBe("ol");
+    expect(result.props["aria-label"]).toBe("Sign-up progress");
+  });
+
+  it("marks the current step and spells out each step's state", () => {
+    const steps: Step[] = [
+      { label: "Account", state: "done" },
+      { label: "Verify", state: "current" },
+    ];
+    const result = StepTracker({ steps });
+    const current = findInTree(
+      result,
+      (el) =>
+        (el.props as Record<string, unknown> | undefined)?.["aria-current"] ===
+        "step",
+    );
+    expect(collectText(current)).toContain("Verify");
+    const text = collectText(result);
+    expect(text).toContain("Step 1 of 2: Account, completed");
+    expect(text).toContain("Step 2 of 2: Verify, current step");
+  });
 });
