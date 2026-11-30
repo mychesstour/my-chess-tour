@@ -153,4 +153,33 @@ describe("CompleteProfilePrompt", () => {
       expect.objectContaining({ method: "PATCH" }),
     );
   });
+
+  it("names the nationality picker with its label", () => {
+    render(<CompleteProfilePrompt missing={["nationality"]} onSaved={vi.fn()} />);
+    expect(screen.getByLabelText("Nationality").getAttribute("role")).toBe(
+      "combobox",
+    );
+  });
+
+  it("announces a validation error", async () => {
+    render(<CompleteProfilePrompt missing={["gender"]} onSaved={vi.fn()} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save & Continue" }));
+    });
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Please select your gender.",
+    );
+  });
+
+  it("is a section with a heading and describes the ID fields with the set-once note", () => {
+    render(<CompleteProfilePrompt missing={["fide_id"]} onSaved={vi.fn()} />);
+    expect(
+      screen.getByRole("heading", {
+        name: "A few details are needed for this tournament",
+      }),
+    ).toBeDefined();
+    expect(
+      screen.getByLabelText("FIDE ID").getAttribute("aria-describedby"),
+    ).toBe("complete-profile-id-note");
+  });
 });
