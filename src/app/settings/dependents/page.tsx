@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import NavBar from "@/components/NavBar";
 import PlayerDashboardShell from "@/app/my/_components/PlayerDashboardShell";
@@ -28,13 +27,7 @@ export default async function DependentsPage() {
       <NavBar />
       <PlayerDashboardShell>
         <div className="mx-auto max-w-2xl px-6 py-8">
-          <Link
-            href="/settings"
-            className="font-lato text-gold-muted hover:text-gold-bright text-sm"
-          >
-            ← Back to settings
-          </Link>
-          <h1 className="font-cinzel text-text-primary mt-4 text-2xl font-bold tracking-wide">
+          <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
             Dependents
           </h1>
           <p className="font-lato text-text-secondary mt-2 mb-6 text-sm">

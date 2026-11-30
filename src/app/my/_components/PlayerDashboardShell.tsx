@@ -2,14 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Trophy, User, Settings, Building2 } from "lucide-react";
+import { Trophy, User, Users, Settings, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+const DEPENDENTS_PATH = "/settings/dependents";
+
+function isDependentsPath(p: string) {
+  return p === DEPENDENTS_PATH || p.startsWith(`${DEPENDENTS_PATH}/`);
+}
+
 // The personal-account dashboard chrome: a left sidebar (My Tournaments /
-// Profile / Settings, plus the "Become an Organizer" affordance) wrapping the
-// section content. The pages under /my, /settings and the owner's /profile
-// render their existing view inside this shell so the personal surfaces read
-// as one dashboard with tabs.
+// Profile / Dependents / Settings, plus the "Become an Organizer" affordance)
+// wrapping the section content. The pages under /my, /settings and the owner's
+// /profile render their existing view inside this shell so the personal
+// surfaces read as one dashboard with tabs.
 const NAV = [
   {
     href: "/my",
@@ -24,10 +30,17 @@ const NAV = [
     isActive: (p: string) => p === "/profile",
   },
   {
+    href: DEPENDENTS_PATH,
+    label: "Dependents",
+    icon: Users,
+    isActive: isDependentsPath,
+  },
+  {
     href: "/settings",
     label: "Settings",
     icon: Settings,
-    isActive: (p: string) => p === "/settings" || p.startsWith("/settings/"),
+    isActive: (p: string) =>
+      (p === "/settings" || p.startsWith("/settings/")) && !isDependentsPath(p),
   },
 ];
 
