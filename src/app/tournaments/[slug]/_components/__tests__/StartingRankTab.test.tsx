@@ -257,7 +257,8 @@ describe("player table", () => {
       tournamentStarted: false,
       isAuthenticated: true,
     });
-    expect(html).toContain("♀");
+    expect(html).toContain('stroke="#ec4899"');
+    expect(html).toContain('<span class="sr-only">Female</span>');
   });
 
   it("renders male gender icon for male players", () => {
@@ -267,7 +268,8 @@ describe("player table", () => {
       tournamentStarted: false,
       isAuthenticated: true,
     });
-    expect(html).toContain("♂");
+    expect(html).toContain('stroke="#3b82f6"');
+    expect(html).toContain('<span class="sr-only">Male</span>');
   });
 
   it("renders dash for players with no gender", () => {
