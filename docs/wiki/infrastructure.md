@@ -50,7 +50,7 @@ Read from Netlify DNS with `netlify api getDnsZones` on **2026-11-30**. Every re
 
 | Name | Type | Value | Cloudflare proxy | For |
 | -- | -- | -- | -- | -- |
-| `mychesstour.com` | CNAME (flattened) | `apex-loadbalancer.netlify.com` | DNS only | Production site. Netlify redirects it to `www` |
+| `mychesstour.com` | A | `75.2.60.5` | DNS only | Production site. Netlify redirects it to `www` |
 | `www` | CNAME | `mychesstour.netlify.app` | DNS only | Production site (the Netlify site's primary domain) |
 | `admin` | CNAME | `mychesstour.netlify.app` | DNS only | Production admin host |
 | `staging` | CNAME | `staging-mychesstour.netlify.app` | DNS only | Staging site |
@@ -65,7 +65,7 @@ Read from Netlify DNS with `netlify api getDnsZones` on **2026-11-30**. Every re
 | `_dmarc` | TXT | `v=DMARC1; p=quarantine; rua=mailto:dmarc@mychesstour.com` | n/a | DMARC for both senders |
 | `default._bimi` | TXT | `v=BIMI1; l=https://mychesstour.com/mct-logo-square.svg` | n/a | Brand logo in supporting inboxes |
 
-Netlify DNS stores the five site records as type `NETLIFY`, which only Netlify understands; it answers them with the A records of Netlify's load balancers. Any other provider needs the CNAMEs above, which are what Netlify documents for external DNS. If the apex CNAME misbehaves, use an A record to `75.2.60.5` instead.
+Netlify DNS stores the five site records as type `NETLIFY`, which only Netlify understands; it answers them with the A records of Netlify's load balancers. Any other provider needs the records above, which are what Netlify documents for external DNS: a CNAME to the Netlify site for each subdomain, and an A record to Netlify's load balancer (`75.2.60.5`) on the apex. The apex can't be a CNAME in a zone file, because the MX and TXT records share that name.
 
 ### Rules
 
