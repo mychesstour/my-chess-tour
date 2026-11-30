@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useCallback } from "react";
-import type { ReactNode } from "react";
+import { useCallback, useRef } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 type Tab = "details" | "starting-rank";
 
@@ -11,6 +11,11 @@ interface Props {
   startingRankContent: ReactNode;
 }
 
+const TABS: Array<{ key: Tab; label: string }> = [
+  { key: "details", label: "Tournament Details" },
+  { key: "starting-rank", label: "Starting Rank" },
+];
+
 export default function TournamentTabs({
   tournamentDetailsContent,
   startingRankContent,
@@ -18,6 +23,7 @@ export default function TournamentTabs({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   const tabParam = searchParams.get("tab");
   const activeTab: Tab =
@@ -39,30 +45,65 @@ export default function TournamentTabs({
     [router, pathname, searchParams],
   );
 
-  const tabs: Array<{ key: Tab; label: string }> = [
-    { key: "details", label: "Tournament Details" },
-    { key: "starting-rank", label: "Starting Rank" },
-  ];
+  function handleKeyDown(e: KeyboardEvent<HTMLButtonElement>) {
+    const index = TABS.findIndex((t) => t.key === activeTab);
+    let next: number;
+    if (e.key === "ArrowRight") next = (index + 1) % TABS.length;
+    else if (e.key === "ArrowLeft")
+      next = (index - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = TABS.length - 1;
+    else return;
+    e.preventDefault();
+    const key = TABS[next].key;
+    tabRefs.current[key]?.focus();
+    setTab(key);
+  }
 
   return (
     <div>
-      <div className="flex border-b border-border mb-6">
-        {tabs.map(({ key, label }) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className={`font-lato text-sm font-medium px-4 py-2.5 border-b-2 transition-colors duration-150 cursor-pointer bg-transparent ${
-              activeTab === key
-                ? "text-text-primary border-gold-bright"
-                : "text-text-muted border-transparent hover:text-text-secondary"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="Tournament sections"
+        className="border-border mb-6 flex border-b"
+      >
+        {TABS.map(({ key, label }) => {
+          const selected = activeTab === key;
+          return (
+            <button
+              key={key}
+              ref={(el) => {
+                tabRefs.current[key] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`tab-${key}`}
+              aria-selected={selected}
+              aria-controls={selected ? `tabpanel-${key}` : undefined}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setTab(key)}
+              onKeyDown={handleKeyDown}
+              className={`font-lato cursor-pointer border-b-2 bg-transparent px-4 py-2.5 text-sm font-medium transition-colors duration-150 ${
+                selected
+                  ? "text-text-primary border-gold-bright"
+                  : "text-text-muted hover:text-text-secondary border-transparent"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
 
-      {activeTab === "details" ? tournamentDetailsContent : startingRankContent}
+      <div
+        role="tabpanel"
+        id={`tabpanel-${activeTab}`}
+        aria-labelledby={`tab-${activeTab}`}
+      >
+        {activeTab === "details"
+          ? tournamentDetailsContent
+          : startingRankContent}
+      </div>
     </div>
   );
 }
