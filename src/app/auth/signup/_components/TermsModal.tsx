@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useModalFocus } from "@/lib/a11y/use-modal-focus";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { TERMS_VERSION, formatLegalVersion } from "@/lib/reference/legal";
 
@@ -9,6 +10,9 @@ interface TermsModalProps {
 }
 
 export default function TermsModal({ onClose }: TermsModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useModalFocus(dialogRef);
+
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -27,8 +31,10 @@ export default function TermsModal({ onClose }: TermsModalProps) {
 
   return (
     <div
-      className="modal-overlay"
+      ref={dialogRef}
+      className="modal-overlay outline-none"
       role="dialog"
+      tabIndex={-1}
       aria-modal="true"
       aria-labelledby="terms-modal-title"
       onClick={(e) => {
@@ -50,7 +56,12 @@ export default function TermsModal({ onClose }: TermsModalProps) {
           </button>
         </div>
 
-        <div className="modal-body">
+        <div
+          className="modal-body"
+          role="region"
+          aria-label="Terms of Service text"
+          tabIndex={0}
+        >
           <p className="modal-paragraph">
             <strong>Effective Date: {formatLegalVersion(TERMS_VERSION)}</strong>
           </p>

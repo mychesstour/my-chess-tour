@@ -81,4 +81,14 @@ describe("PrivacyModal", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("moves focus into the dialog and lets the keyboard reach the text", () => {
+    render(<PrivacyModal onClose={vi.fn()} />);
+    expect(document.activeElement).toBe(screen.getByRole("dialog"));
+    expect(
+      screen
+        .getByRole("region", { name: "Privacy Policy text" })
+        .getAttribute("tabindex"),
+    ).toBe("0");
+  });
 });
