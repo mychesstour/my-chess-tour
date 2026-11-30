@@ -5,6 +5,7 @@ import type { DependentView } from "@/services/guardianship/dependents";
 const {
   mockRpc,
   mockUpsert,
+  mockOr,
   mockUpdateEq,
   mockUpdate,
   mockFrom,
@@ -14,6 +15,7 @@ const {
   mockFetchFidePlayer,
 } = vi.hoisted(() => {
   const mockUpsert = vi.fn();
+  const mockOr = vi.fn();
   const mockUpdateEq = vi.fn();
   const mockUpdate = vi.fn(() => ({
     eq: vi.fn(() => ({ eq: mockUpdateEq })),
@@ -21,9 +23,14 @@ const {
   return {
     mockRpc: vi.fn(),
     mockUpsert,
+    mockOr,
     mockUpdateEq,
     mockUpdate,
-    mockFrom: vi.fn(() => ({ upsert: mockUpsert, update: mockUpdate })),
+    mockFrom: vi.fn(() => ({
+      upsert: mockUpsert,
+      update: mockUpdate,
+      select: vi.fn(() => ({ neq: vi.fn(() => ({ or: mockOr })) })),
+    })),
     mockGetClaims: vi.fn(),
     mockListDependents: vi.fn(),
     mockGetDependent: vi.fn(),
@@ -150,6 +157,7 @@ beforeEach(() => {
   mockListDependents.mockResolvedValue({ ok: true, data: [view(), ADULT] });
   mockUpsert.mockResolvedValue({ error: null });
   mockUpdateEq.mockResolvedValue({ error: null });
+  mockOr.mockResolvedValue({ data: [], error: null });
 });
 
 describe("GET /api/v1/me/dependents", () => {
@@ -525,6 +533,34 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     expect(res.status).toBe(422);
     expect((await res.json()).error.code).toBe("FIDE_NAME_MISMATCH");
     expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("409s a FIDE ID another player holds before calling FIDE", async () => {
+    mockOr.mockResolvedValue({
+      data: [{ fide_id: 123, mcf_id: null }],
+      error: null,
+    });
+    const res = await patch({ fide_id: 123 });
+    expect(res.status).toBe(409);
+    const { error } = await res.json();
+    expect(error.code).toBe("PLAYER_ID_TAKEN");
+    expect(error.message).toContain("FIDE ID 123");
+    expect(mockOr).toHaveBeenCalledWith("fide_id.eq.123");
+    expect(mockFetchFidePlayer).not.toHaveBeenCalled();
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("409s when the unique index catches a taken MCF ID", async () => {
+    mockUpsert.mockResolvedValue({
+      error: {
+        code: "23505",
+        message:
+          'duplicate key value violates unique constraint "player_profiles_mcf_id_key"',
+      },
+    });
+    const res = await patch({ mcf_id: 4242 });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.message).toContain("MCF ID 4242");
   });
 
   it("sets and clears an adult dependent's contact email", async () => {
