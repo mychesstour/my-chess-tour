@@ -1,8 +1,9 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
+import { GET as listRegistrations } from "@/app/api/v1/me/registrations/route";
+import { callRoute } from "@/lib/http/call-route";
 import {
   listInvitationsForUser,
   type InvitationView,
@@ -17,20 +18,13 @@ export const metadata: Metadata = {
   description: "View and manage your chess tournament registrations.",
 };
 
-async function fetchRegistrations(
-  host: string,
-  cookieHeader: string,
-): Promise<PlayerRegistration[] | null> {
-  const protocol =
-    host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https";
-
+async function fetchRegistrations(): Promise<PlayerRegistration[] | null> {
   try {
-    const res = await fetch(`${protocol}://${host}/api/v1/me/registrations`, {
-      cache: "no-store",
-      headers: { cookie: cookieHeader },
-    });
+    const res = await callRoute(
+      listRegistrations,
+      "/api/v1/me/registrations",
+      {},
+    );
     if (!res.ok) {
       console.error(
         `My dashboard: failed to load registrations (HTTP ${res.status})`,
@@ -64,11 +58,8 @@ export default async function MyDashboardPage() {
     redirect("/auth/login");
   }
 
-  const headersList = await headers();
-  const host = headersList.get("host") ?? "localhost:3000";
-  const cookieHeader = headersList.get("cookie") ?? "";
   const [registrations, invitations] = await Promise.all([
-    fetchRegistrations(host, cookieHeader),
+    fetchRegistrations(),
     fetchInvitations(claims.id),
   ]);
 
