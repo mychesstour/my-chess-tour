@@ -45,7 +45,7 @@ export default async function PaymentFailurePage({
               Sign in to check the status of your payment and registration.
             </p>
             <Link
-              href={`/auth/login?next=/tournaments/${slug}`}
+              href={`/auth/login?redirectTo=${encodeURIComponent(`/tournaments/${slug}/register/failure`)}`}
               className="btn-primary mt-2 rounded-md text-center"
             >
               Sign In
