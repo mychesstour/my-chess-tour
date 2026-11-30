@@ -2,14 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // ── Mocks ─────────────────────────────────────────────────────
 
-const mockHeadersGet = vi.hoisted(() =>
-  vi.fn().mockReturnValue("localhost:3000"),
-);
-
-vi.mock("next/headers", () => ({
-  headers: vi.fn().mockResolvedValue({ get: mockHeadersGet }),
-}));
-
 const mockRedirect = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
@@ -36,9 +28,13 @@ vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: vi.fn(), rpc: vi.fn() },
 }));
 
-// ── Helpers ───────────────────────────────────────────────────
+const mockCallRoute = vi.hoisted(() => vi.fn());
 
-const mockFetch = vi.fn();
+vi.mock("@/lib/http/call-route", () => ({ callRoute: mockCallRoute }));
+
+vi.mock("@/app/api/v1/admin/dashboard/route", () => ({ GET: vi.fn() }));
+
+// ── Helpers ───────────────────────────────────────────────────
 
 function makeDashboardPayload() {
   return {
@@ -78,8 +74,6 @@ function makeDashboardPayload() {
 describe("AdminDashboardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    globalThis.fetch = mockFetch;
-    mockHeadersGet.mockReturnValue("localhost:3000");
   });
 
   it("redirects to login when user is not authenticated", async () => {
@@ -93,7 +87,7 @@ describe("AdminDashboardPage", () => {
 
   it("redirects to home when API returns no data", async () => {
     mockGetClaims.mockResolvedValue({ data: { claims: { sub: "admin-1" } } });
-    mockFetch.mockResolvedValue({ ok: false, status: 403 });
+    mockCallRoute.mockResolvedValue({ ok: false, status: 403 });
 
     const { default: AdminDashboardPage } = await import("../page");
     await AdminDashboardPage();
@@ -103,7 +97,7 @@ describe("AdminDashboardPage", () => {
 
   it("renders page content when admin user is authenticated and data is available", async () => {
     mockGetClaims.mockResolvedValue({ data: { claims: { sub: "admin-1" } } });
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => makeDashboardPayload(),
     });
@@ -116,10 +110,9 @@ describe("AdminDashboardPage", () => {
     expect(mockRedirect).not.toHaveBeenCalled();
   });
 
-  it("uses http protocol for localhost", async () => {
+  it("reads the dashboard through the admin dashboard route", async () => {
     mockGetClaims.mockResolvedValue({ data: { claims: { sub: "admin-1" } } });
-    mockHeadersGet.mockReturnValue("localhost:3000");
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => makeDashboardPayload(),
     });
@@ -127,49 +120,16 @@ describe("AdminDashboardPage", () => {
     const { default: AdminDashboardPage } = await import("../page");
     await AdminDashboardPage();
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("http://localhost:3000/api/v1/admin/dashboard"),
-      expect.any(Object),
+    expect(mockCallRoute).toHaveBeenCalledWith(
+      expect.any(Function),
+      "/api/v1/admin/dashboard",
+      {},
     );
   });
 
-  it("uses https protocol for non-localhost hosts", async () => {
+  it("redirects to home when the route throws", async () => {
     mockGetClaims.mockResolvedValue({ data: { claims: { sub: "admin-1" } } });
-    mockHeadersGet.mockReturnValue("mychessour.com");
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: async () => makeDashboardPayload(),
-    });
-
-    const { default: AdminDashboardPage } = await import("../page");
-    await AdminDashboardPage();
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("https://mychessour.com/api/v1/admin/dashboard"),
-      expect.any(Object),
-    );
-  });
-
-  it("falls back to localhost:3000 when host header is absent", async () => {
-    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "admin-1" } } });
-    mockHeadersGet.mockReturnValue(null);
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: async () => makeDashboardPayload(),
-    });
-
-    const { default: AdminDashboardPage } = await import("../page");
-    await AdminDashboardPage();
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("http://localhost:3000/api/v1/admin/dashboard"),
-      expect.any(Object),
-    );
-  });
-
-  it("redirects to home when fetch throws a network error", async () => {
-    mockGetClaims.mockResolvedValue({ data: { claims: { sub: "admin-1" } } });
-    mockFetch.mockRejectedValue(new Error("Network failure"));
+    mockCallRoute.mockRejectedValue(new Error("Network failure"));
 
     const { default: AdminDashboardPage } = await import("../page");
     await AdminDashboardPage();
@@ -179,7 +139,7 @@ describe("AdminDashboardPage", () => {
 
   it("redirects to home when API returns null data", async () => {
     mockGetClaims.mockResolvedValue({ data: { claims: { sub: "admin-1" } } });
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => ({ data: null }),
     });
