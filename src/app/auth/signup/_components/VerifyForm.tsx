@@ -31,6 +31,7 @@ export default function VerifyForm() {
   const [isResending, setIsResending] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
   const expiryRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -115,11 +116,11 @@ export default function VerifyForm() {
     }
   }
 
-  async function handleResend(e: React.MouseEvent) {
-    e.preventDefault();
+  async function handleResend() {
     if (cooldownLeft > 0 || isResending) return;
 
     setIsResending(true);
+    setResendNotice(null);
     try {
       await fetch("/api/v1/auth/signup/request-code", {
         method: "POST",
@@ -143,6 +144,7 @@ export default function VerifyForm() {
       });
     }, 1000);
     startCooldown();
+    setResendNotice(`We sent a new code to ${email}.`);
   }
 
   const expired = timeLeft === 0;
@@ -166,9 +168,9 @@ export default function VerifyForm() {
             </div>
             <h1 className="auth-heading">Check Your Email</h1>
             <p className="auth-subheading">
-              We sent a 6-digit code to
+              We sent a 6-character code to
               <br />
-              <strong className="text-gold-muted)">{email}</strong>
+              <strong className="text-gold-muted">{email}</strong>
             </p>
             <hr className="divider-gold" />
           </div>
@@ -190,11 +192,16 @@ export default function VerifyForm() {
               onChange={handleCodeChange}
               maxLength={CODE_LENGTH}
               autoComplete="one-time-code"
-              aria-label="6-digit verification code"
+              aria-invalid={!!verifyError}
+              aria-describedby={
+                verifyError ? "code-error code-expiry" : "code-expiry"
+              }
             />
-            <p className="input-hint">
+            <p id="code-expiry" className="input-hint">
               {expired ? (
-                <span className="text-error">Code has expired</span>
+                <span className="text-error" role="alert">
+                  Code has expired. Request a new one below.
+                </span>
               ) : (
                 <>
                   Code expires in{" "}
@@ -204,7 +211,11 @@ export default function VerifyForm() {
                 </>
               )}
             </p>
-            {verifyError && <p className="input-hint error">{verifyError}</p>}
+            {verifyError && (
+              <p id="code-error" className="input-hint error" role="alert">
+                {verifyError}
+              </p>
+            )}
           </div>
 
           <button
@@ -218,18 +229,23 @@ export default function VerifyForm() {
 
           <p className="auth-footer mt-4">
             Didn&apos;t receive it?{" "}
-            {cooldownLeft > 0 ? (
-              <span className="text-text-disabled">
-                Resend again in{" "}
-                <span className="text-text-muted)">
-                  {formatTime(cooldownLeft)}
-                </span>
-              </span>
-            ) : (
-              <a href="#" onClick={handleResend} aria-disabled={!canResend}>
-                {isResending ? "Sending…" : "Resend code"}
-              </a>
-            )}
+            <button
+              type="button"
+              className={
+                canResend ? "modal-trigger-link" : "text-text-muted text-sm"
+              }
+              onClick={handleResend}
+              aria-disabled={!canResend}
+            >
+              {isResending
+                ? "Sending…"
+                : cooldownLeft > 0
+                  ? `Resend again in ${formatTime(cooldownLeft)}`
+                  : "Resend code"}
+            </button>
+          </p>
+          <p className="sr-only" role="status">
+            {resendNotice}
           </p>
           <p className="auth-footer">
             <a href="/auth/signup">Change email</a>
