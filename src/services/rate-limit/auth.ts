@@ -1,3 +1,4 @@
+import { redisKey } from "@/services/redis/key";
 import { redis, VERIFY_TTL_SECONDS } from "@/services/redis/redis";
 import { countHit, peekCount, resetCount } from "./window";
 
@@ -6,11 +7,11 @@ export const MAX_VERIFY_ATTEMPTS = 5;
 const RESEND_COOLDOWN_SECONDS = 15 * 60;
 
 function resendCooldownKey(email: string) {
-  return `resend-cooldown:${email.toLowerCase()}`;
+  return redisKey("resend-cooldown", email.toLowerCase());
 }
 
 function verifyAttemptsKey(email: string) {
-  return `verify-attempts:${email.toLowerCase()}`;
+  return redisKey("verify-attempts", email.toLowerCase());
 }
 
 export async function startResendCooldown(email: string): Promise<number> {
@@ -41,11 +42,11 @@ export const MAX_LOGIN_ATTEMPTS = 5;
 export const LOGIN_LOCK_SECONDS = 15 * 60;
 
 function loginAttemptsKey(email: string) {
-  return `login:attempts:${email.toLowerCase()}`;
+  return redisKey("login", "attempts", email.toLowerCase());
 }
 
 function loginLockKey(email: string) {
-  return `login:lock:${email.toLowerCase()}`;
+  return redisKey("login", "lock", email.toLowerCase());
 }
 
 export async function getLoginLock(email: string): Promise<number> {
