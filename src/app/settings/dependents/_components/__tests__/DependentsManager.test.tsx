@@ -365,6 +365,23 @@ describe("DependentsManager", () => {
       );
     });
 
+    it("shows the server's refusal of an ID another player holds", async () => {
+      await renderWith([dependent()]);
+      fireEvent.click(screen.getByRole("button", { name: "Edit Aina Rahman" }));
+      fireEvent.change(screen.getByLabelText("FIDE ID"), {
+        target: { value: "36095765" },
+      });
+      const message =
+        "FIDE ID 36095765 is already linked to another player. If it's yours, contact support@mychesstour.com.";
+      mockFetch.mockImplementationOnce(() =>
+        reply(409, { error: { code: "PLAYER_ID_TAKEN", message } }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+      expect((await screen.findByRole("alert")).textContent).toBe(message);
+      expect(screen.getByLabelText("FIDE ID")).toBeDefined();
+    });
+
     it("rejects an ID that isn't a number without calling the API", async () => {
       await renderWith([dependent()]);
       fireEvent.click(screen.getByRole("button", { name: "Edit Aina Rahman" }));
