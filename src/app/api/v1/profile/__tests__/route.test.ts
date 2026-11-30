@@ -174,7 +174,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     const res = await PATCH(makeReq({ nationality: "Malaysia" }));
 
     expect(hitWindow).toHaveBeenCalledWith(
-      `ratelimit:profileSave:user:${appIdFor(USER)}`,
+      `development:ratelimit:profileSave:user:${appIdFor(USER)}`,
       30,
       600,
     );
@@ -186,7 +186,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
   it("counts only new FIDE IDs against the lookup limit", async () => {
     await PATCH(makeReq({ nationality: "Malaysia" }));
     expect(hitWindow).not.toHaveBeenCalledWith(
-      expect.stringContaining("ratelimit:fideLookup:"),
+      expect.stringContaining("development:ratelimit:fideLookup:"),
       expect.anything(),
       expect.anything(),
     );
@@ -198,7 +198,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     const res = await PATCH(makeReq({ fide_id: 1503014 }));
 
     expect(hitWindow).toHaveBeenCalledWith(
-      `ratelimit:fideLookup:user:${appIdFor(USER)}`,
+      `development:ratelimit:fideLookup:user:${appIdFor(USER)}`,
       10,
       3600,
     );

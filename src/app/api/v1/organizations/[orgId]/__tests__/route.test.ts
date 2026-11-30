@@ -121,7 +121,7 @@ describe("PATCH /api/v1/organizations/[orgId]", () => {
       const res = await PATCH(makePatch({ name: "X" }), params());
 
       expect(hitWindow).toHaveBeenCalledWith(
-        `ratelimit:organizationSave:user:${appIdFor(USER_ID)}`,
+        `development:ratelimit:organizationSave:user:${appIdFor(USER_ID)}`,
         30,
         600,
       );

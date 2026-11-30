@@ -185,7 +185,7 @@ describe("POST prize-funding (retry)", () => {
     vi.mocked(hitWindow).mockResolvedValueOnce(600);
     const res = await post();
 
-    expect(hitWindow).toHaveBeenCalledWith(`ratelimit:funderLinks:user:${USER_ID}`, 30, 3600);
+    expect(hitWindow).toHaveBeenCalledWith(`development:ratelimit:funderLinks:user:${USER_ID}`, 30, 3600);
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("600");
     expect(mockSync).not.toHaveBeenCalled();
