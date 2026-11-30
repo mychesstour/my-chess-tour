@@ -2,14 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // ── Mocks ─────────────────────────────────────────────────────
 
-const mockHeadersGet = vi.hoisted(() =>
-  vi.fn().mockReturnValue("localhost:3000"),
-);
-
-vi.mock("next/headers", () => ({
-  headers: vi.fn().mockResolvedValue({ get: mockHeadersGet }),
-}));
-
 const mockNotFound = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
@@ -60,9 +52,17 @@ vi.mock("@/app/tournaments/[slug]/register/_lib/participant", () => ({
   loadRegisterParticipants: mockLoadParticipants,
 }));
 
-// ── Helpers ───────────────────────────────────────────────────
+const mockCallRoute = vi.hoisted(() => vi.fn());
 
-const mockFetch = vi.fn();
+vi.mock("@/lib/http/call-route", () => ({ callRoute: mockCallRoute }));
+
+vi.mock("@/app/api/v1/tournaments/[slug]/route", () => ({ GET: vi.fn() }));
+
+const mockUnstableCache = vi.hoisted(() => vi.fn(<T>(fn: T) => fn));
+
+vi.mock("next/cache", () => ({ unstable_cache: mockUnstableCache }));
+
+// ── Helpers ───────────────────────────────────────────────────
 
 // The route param is the slug; "t1" stays as the tournament's UUID, which the
 // page resolves from the fetched payload for its internal queries.
@@ -108,12 +108,10 @@ function makeTournamentPayload(overrides: Record<string, unknown> = {}) {
 describe("TournamentDetailPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    globalThis.fetch = mockFetch;
-    mockHeadersGet.mockReturnValue("localhost:3000");
   });
 
   it("renders a non-null React element", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => makeTournamentPayload(),
     });
@@ -131,12 +129,10 @@ describe("TournamentDetailPage", () => {
 describe("TournamentDetailData", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    globalThis.fetch = mockFetch;
-    mockHeadersGet.mockReturnValue("localhost:3000");
   });
 
   it("returns a React element when tournament is found", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => makeTournamentPayload(),
     });
@@ -148,7 +144,7 @@ describe("TournamentDetailData", () => {
   });
 
   it("calls notFound() when fetch returns non-ok status", async () => {
-    mockFetch.mockResolvedValue({ ok: false, status: 404 });
+    mockCallRoute.mockResolvedValue({ ok: false, status: 404 });
 
     const { TournamentDetailData } = await import("../page");
     await TournamentDetailData({ slug: "nonexistent" });
@@ -157,7 +153,7 @@ describe("TournamentDetailData", () => {
   });
 
   it("calls notFound() when fetch throws a network error", async () => {
-    mockFetch.mockRejectedValue(new Error("Network failure"));
+    mockCallRoute.mockRejectedValue(new Error("Network failure"));
 
     const { TournamentDetailData } = await import("../page");
     await TournamentDetailData({ slug: SLUG });
@@ -166,7 +162,7 @@ describe("TournamentDetailData", () => {
   });
 
   it("calls notFound() when API returns null data", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => ({ data: null }),
     });
@@ -178,7 +174,7 @@ describe("TournamentDetailData", () => {
   });
 
   it("renders successfully when tournament has an organization", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -194,7 +190,7 @@ describe("TournamentDetailData", () => {
   });
 
   it("renders successfully when tournament has no organization", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => makeTournamentPayload({ organization: null }),
     });
@@ -210,12 +206,10 @@ describe("TournamentDetailData", () => {
 describe("generateMetadata", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    globalThis.fetch = mockFetch;
-    mockHeadersGet.mockReturnValue("localhost:3000");
   });
 
   it("returns Tournament Not Found title when tournament does not exist", async () => {
-    mockFetch.mockResolvedValue({ ok: false, status: 404 });
+    mockCallRoute.mockResolvedValue({ ok: false, status: 404 });
 
     const { generateMetadata } = await import("../page");
     const result = await generateMetadata({
@@ -226,7 +220,7 @@ describe("generateMetadata", () => {
   });
 
   it("uses tournament name as title when tournament exists", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => makeTournamentPayload(),
     });
@@ -240,7 +234,7 @@ describe("generateMetadata", () => {
   });
 
   it("uses existing description when tournament has a non-empty description", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -257,7 +251,7 @@ describe("generateMetadata", () => {
   });
 
   it("builds auto description with FIDE and MCF labels when both are rated", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -277,7 +271,7 @@ describe("generateMetadata", () => {
   });
 
   it("builds auto description without rating labels when neither is rated", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -297,7 +291,7 @@ describe("generateMetadata", () => {
   });
 
   it("includes openGraph article type and twitter summary card when tournament exists", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => makeTournamentPayload(),
     });
@@ -314,9 +308,8 @@ describe("generateMetadata", () => {
     expect((result.twitter as Record<string, unknown>)?.card).toBe("summary");
   });
 
-  it("uses https protocol when host is not localhost", async () => {
-    mockHeadersGet.mockReturnValue("mychessour.com");
-    mockFetch.mockResolvedValue({
+  it("reads the tournament through the slug route, cached under its tags", async () => {
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => makeTournamentPayload(),
     });
@@ -326,30 +319,28 @@ describe("generateMetadata", () => {
       params: Promise.resolve({ slug: SLUG }),
     });
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("https://mychessour.com"),
-      expect.any(Object),
+    expect(mockCallRoute).toHaveBeenCalledWith(
+      expect.any(Function),
+      `/api/v1/tournaments/${SLUG}`,
+      { slug: SLUG },
+    );
+    expect(mockUnstableCache).toHaveBeenCalledWith(
+      expect.any(Function),
+      ["tournament-detail"],
+      { revalidate: 86400, tags: ["tournaments", `tournament:${SLUG}`] },
     );
     expect(result.title).toBe("KL Open Rapid Championship 2026");
   });
 
-  it("falls back to localhost:3000 when host header is absent", async () => {
-    mockHeadersGet.mockReturnValue(null);
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: async () => makeTournamentPayload(),
-    });
+  it("shows not found when the tournament read fails", async () => {
+    mockCallRoute.mockResolvedValue({ ok: false, status: 500 });
 
     const { generateMetadata } = await import("../page");
     const result = await generateMetadata({
       params: Promise.resolve({ slug: SLUG }),
     });
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("http://localhost:3000"),
-      expect.any(Object),
-    );
-    expect(result.title).toBe("KL Open Rapid Championship 2026");
+    expect(result.title).toBe("Tournament Not Found");
   });
 });
 
@@ -412,7 +403,7 @@ describe("fetchStartingRank coverage", () => {
     vi.clearAllMocks();
     const mod = await import("@/services/supabase/admin");
     mockFrom = vi.mocked(mod.supabaseAdmin.from);
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -420,7 +411,6 @@ describe("fetchStartingRank coverage", () => {
           end_date: "2020-01-02",
         }),
     });
-    mockHeadersGet.mockReturnValue("localhost:3000");
   });
 
   it("returns empty array when registrations result is empty", async () => {
@@ -471,7 +461,7 @@ describe("fetchStartingRank coverage", () => {
   });
 
   it("covers blitz format: uses blitz fide_rating field", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -503,7 +493,7 @@ describe("fetchStartingRank coverage", () => {
   });
 
   it("covers classical format: uses standard fide_rating, falls back to national", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -597,7 +587,7 @@ describe("fetchStartingRank coverage", () => {
   });
 
   it("covers classical format with fide_rating object: uses standard field", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -764,7 +754,7 @@ describe("fetchStartingRank coverage", () => {
       },
     } as unknown as Awaited<ReturnType<typeof serverModule.createClient>>);
 
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -809,8 +799,6 @@ describe("starting rank visibility rules", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    globalThis.fetch = mockFetch;
-    mockHeadersGet.mockReturnValue("localhost:3000");
     const mod = await import("@/services/supabase/admin");
     mockFrom = vi.mocked(mod.supabaseAdmin.from);
   });
@@ -822,7 +810,7 @@ describe("starting rank visibility rules", () => {
   }
 
   it("hides starting rank when not started, registration open, below capacity, and anonymous", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -844,7 +832,7 @@ describe("starting rank visibility rules", () => {
     mockFrom.mockImplementation(
       makeFromMock({ data: [], error: null }, [], []),
     );
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -866,7 +854,7 @@ describe("starting rank visibility rules", () => {
     mockFrom.mockImplementation(
       makeFromMock({ data: [], error: null }, [], []),
     );
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -885,7 +873,7 @@ describe("starting rank visibility rules", () => {
   });
 
   it("does not treat max_participants of 0 as full capacity", async () => {
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
@@ -929,9 +917,7 @@ describe("dependent to register (#774)", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    globalThis.fetch = mockFetch;
-    mockHeadersGet.mockReturnValue("localhost:3000");
-    mockFetch.mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
         makeTournamentPayload({
