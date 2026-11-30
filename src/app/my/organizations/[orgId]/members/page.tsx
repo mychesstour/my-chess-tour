@@ -1,8 +1,11 @@
-import { headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
+import { GET as listMembers } from "@/app/api/v1/organizations/[orgId]/members/route";
+import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
+import { GET as listInvitations } from "@/app/api/v1/organizations/[orgId]/invitations/route";
+import { callRoute } from "@/lib/http/call-route";
 import MembersClient, {
   type PendingInvitation,
 } from "./_components/MembersClient";
@@ -28,30 +31,13 @@ interface MembersData {
   orgName: string;
 }
 
-async function fetchMembers(
-  orgId: string,
-  host: string,
-  cookieHeader: string,
-): Promise<MembersData | null> {
-  const protocol =
-    host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https";
-
+async function fetchMembers(orgId: string): Promise<MembersData | null> {
+  const base = `/api/v1/organizations/${orgId}`;
   try {
     const [membersRes, dashboardRes, invitationsRes] = await Promise.all([
-      fetch(`${protocol}://${host}/api/v1/organizations/${orgId}/members`, {
-        cache: "no-store",
-        headers: { cookie: cookieHeader },
-      }),
-      fetch(`${protocol}://${host}/api/v1/organizations/${orgId}/dashboard`, {
-        cache: "no-store",
-        headers: { cookie: cookieHeader },
-      }),
-      fetch(`${protocol}://${host}/api/v1/organizations/${orgId}/invitations`, {
-        cache: "no-store",
-        headers: { cookie: cookieHeader },
-      }),
+      callRoute(listMembers, `${base}/members`, { orgId }),
+      callRoute(getOrgDashboard, `${base}/dashboard`, { orgId }),
+      callRoute(listInvitations, `${base}/invitations`, { orgId }),
     ]);
 
     if (
@@ -98,11 +84,7 @@ export default async function OrganizerMembersPage({
     redirect("/auth/login");
   }
 
-  const headersList = await headers();
-  const host = headersList.get("host") ?? "localhost:3000";
-  const cookieHeader = headersList.get("cookie") ?? "";
-
-  const data = await fetchMembers(orgId, host, cookieHeader);
+  const data = await fetchMembers(orgId);
 
   if (!data) {
     notFound();

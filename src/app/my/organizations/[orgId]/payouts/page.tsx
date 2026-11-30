@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
-import { selfApiFetch } from "@/lib/http/self-fetch";
+import { GET as getPayouts } from "@/app/api/v1/organizations/[orgId]/payouts/route";
+import { callRoute } from "@/lib/http/call-route";
 import { getAuthClaims } from "@/services/supabase/permission";
 import PayoutsClient, { type PayoutsData } from "./_components/PayoutsClient";
 
@@ -22,7 +23,11 @@ export default async function OrganizationPayoutsPage({
     redirect("/auth/login");
   }
 
-  const res = await selfApiFetch(`/api/v1/organizations/${orgId}/payouts`);
+  const res = await callRoute(
+    getPayouts,
+    `/api/v1/organizations/${orgId}/payouts`,
+    { orgId },
+  );
 
   // The dashboard's Pending Payout stat links here for every member, but only
   // owners and admins hold payout.view. Back to the dashboard, not a 404.

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
@@ -8,6 +7,8 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { computeEntryFeeBreakdown } from "@/services/payments/fees";
 import { normalizeRestrictions } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
+import { GET as getTournament } from "@/app/api/v1/tournaments/[slug]/route";
+import { callRoute } from "@/lib/http/call-route";
 import { PAYMENT_TIMEOUT_MINUTES } from "@/services/chip/chip";
 import type { TournamentDetail } from "../types";
 import type { FeeBreakdownByTier } from "./_components/RegisterForm";
@@ -20,20 +21,10 @@ import { loadRegisterParticipants } from "./_lib/participant";
 export const dynamic = "force-dynamic";
 
 async function fetchTournament(slug: string): Promise<TournamentDetail | null> {
-  const headersList = await headers();
-  const host = headersList.get("host") ?? "localhost:3000";
-  const protocol =
-    host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https";
-
   try {
-    const res = await fetch(
-      `${protocol}://${host}/api/v1/tournaments/${slug}`,
-      {
-        cache: "no-store",
-      },
-    );
+    const res = await callRoute(getTournament, `/api/v1/tournaments/${slug}`, {
+      slug,
+    });
     if (!res.ok) return null;
     const json = await res.json();
     return json.data ?? null;

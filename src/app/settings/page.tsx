@@ -1,9 +1,10 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
 import PlayerDashboardShell from "@/app/my/_components/PlayerDashboardShell";
 import { getAuthClaims } from "@/services/supabase/permission";
+import { GET as getProfile } from "@/app/api/v1/profile/route";
+import { callRoute } from "@/lib/http/call-route";
 import ProfileClient from "./_components/ProfileClient";
 import type { PlayerProfile } from "@/app/profile/types";
 
@@ -12,20 +13,9 @@ export const metadata: Metadata = {
   description: "View and edit your chess player profile.",
 };
 
-async function fetchProfile(
-  host: string,
-  cookieHeader: string,
-): Promise<PlayerProfile | null> {
-  const protocol =
-    host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https";
-
+async function fetchProfile(): Promise<PlayerProfile | null> {
   try {
-    const res = await fetch(`${protocol}://${host}/api/v1/profile`, {
-      cache: "no-store",
-      headers: { cookie: cookieHeader },
-    });
+    const res = await callRoute(getProfile, "/api/v1/profile");
     if (!res.ok) return null;
     const json = await res.json();
     return json.data ?? null;
@@ -41,10 +31,7 @@ export default async function SettingsPage() {
     redirect("/auth/login");
   }
 
-  const headersList = await headers();
-  const host = headersList.get("host") ?? "localhost:3000";
-  const cookieHeader = headersList.get("cookie") ?? "";
-  const profile = await fetchProfile(host, cookieHeader);
+  const profile = await fetchProfile();
 
   if (!profile) {
     redirect("/auth/login");

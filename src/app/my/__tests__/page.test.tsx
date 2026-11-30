@@ -2,20 +2,20 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const { mockGetAuthClaims, mockListInvitations, mockRegistrationsClient } =
-  vi.hoisted(() => ({
-    mockGetAuthClaims: vi.fn(),
-    mockListInvitations: vi.fn(),
-    mockRegistrationsClient: vi.fn(),
-  }));
-
-vi.mock("next/headers", () => ({
-  headers: async () =>
-    new Map([
-      ["host", "staging.example.com"],
-      ["cookie", "sb=1"],
-    ]),
+const {
+  mockGetAuthClaims,
+  mockListInvitations,
+  mockRegistrationsClient,
+  mockCallRoute,
+} = vi.hoisted(() => ({
+  mockGetAuthClaims: vi.fn(),
+  mockListInvitations: vi.fn(),
+  mockRegistrationsClient: vi.fn(),
+  mockCallRoute: vi.fn(),
 }));
+
+vi.mock("@/lib/http/call-route", () => ({ callRoute: mockCallRoute }));
+vi.mock("@/app/api/v1/me/registrations/route", () => ({ GET: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(() => {
     throw new Error("redirect");
@@ -54,30 +54,26 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe("MyDashboardPage", () => {
   it("passes the loaded registrations through", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
+    mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () => ({ data: [{ id: "reg-1" }] }),
     });
-    vi.stubGlobal("fetch", fetchMock);
 
     expect(await renderedRegistrations()).toEqual([{ id: "reg-1" }]);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://staging.example.com/api/v1/me/registrations",
-      expect.objectContaining({ headers: { cookie: "sb=1" } }),
+    expect(mockCallRoute).toHaveBeenCalledWith(
+      expect.any(Function),
+      "/api/v1/me/registrations",
+      {},
     );
   });
 
   it("reports a failed load instead of an empty list", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ ok: false, status: 500 }),
-    );
+    mockCallRoute.mockResolvedValue({ ok: false, status: 500 });
 
     expect(await renderedRegistrations()).toBeNull();
     expect(console.error).toHaveBeenCalledWith(
@@ -85,8 +81,8 @@ describe("MyDashboardPage", () => {
     );
   });
 
-  it("reports a network failure instead of an empty list", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
+  it("reports a thrown load instead of an empty list", async () => {
+    mockCallRoute.mockRejectedValue(new Error("down"));
 
     expect(await renderedRegistrations()).toBeNull();
   });

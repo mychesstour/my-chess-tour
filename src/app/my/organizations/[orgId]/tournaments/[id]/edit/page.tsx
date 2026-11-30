@@ -1,7 +1,10 @@
 import { redirect, notFound } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
-import { selfApiFetch } from "@/lib/http/self-fetch";
+import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
+import { GET as getOrgTournament } from "@/app/api/v1/organizations/[orgId]/tournaments/[id]/route";
+import { GET as getFunderContacts } from "@/app/api/v1/organizations/[orgId]/tournaments/[id]/prize-funder-contacts/route";
+import { callRoute } from "@/lib/http/call-route";
 import {
   getAuthClaims,
   hasOrgPermission,
@@ -83,8 +86,10 @@ async function fetchTournamentForEdit(
   id: string,
 ): Promise<TournamentForEdit | null> {
   try {
-    const res = await selfApiFetch(
+    const res = await callRoute(
+      getOrgTournament,
       `/api/v1/organizations/${orgId}/tournaments/${id}`,
+      { orgId, id },
     );
     if (!res.ok) return null;
     const json = await res.json();
@@ -219,8 +224,10 @@ async function fetchFunderContacts(
   id: string,
 ): Promise<FunderContact[]> {
   try {
-    const res = await selfApiFetch(
+    const res = await callRoute(
+      getFunderContacts,
       `/api/v1/organizations/${orgId}/tournaments/${id}/prize-funder-contacts`,
+      { orgId, id },
     );
     if (!res.ok) return [];
     const json = await res.json();
@@ -232,7 +239,11 @@ async function fetchFunderContacts(
 
 async function fetchOrgName(orgId: string): Promise<string> {
   try {
-    const res = await selfApiFetch(`/api/v1/organizations/${orgId}/dashboard`);
+    const res = await callRoute(
+      getOrgDashboard,
+      `/api/v1/organizations/${orgId}/dashboard`,
+      { orgId },
+    );
     if (!res.ok) return "Organization";
     const json = await res.json();
     return (json.data?.organization?.name as string) ?? "Organization";

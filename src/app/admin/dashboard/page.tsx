@@ -1,8 +1,9 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
+import { GET as getAdminDashboard } from "@/app/api/v1/admin/dashboard/route";
+import { callRoute } from "@/lib/http/call-route";
 import AdminDashboardClient from "./_components/AdminDashboardClient";
 
 export const metadata: Metadata = {
@@ -47,20 +48,9 @@ interface AdminDashboardData {
   }[];
 }
 
-async function fetchAdminDashboard(
-  host: string,
-  cookieHeader: string,
-): Promise<AdminDashboardData | null> {
-  const protocol =
-    host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https";
-
+async function fetchAdminDashboard(): Promise<AdminDashboardData | null> {
   try {
-    const res = await fetch(`${protocol}://${host}/api/v1/admin/dashboard`, {
-      cache: "no-store",
-      headers: { cookie: cookieHeader },
-    });
+    const res = await callRoute(getAdminDashboard, "/api/v1/admin/dashboard", {});
     if (!res.ok) return null;
     const json = await res.json();
     return json.data ?? null;
@@ -76,11 +66,7 @@ export default async function AdminDashboardPage() {
     redirect("/auth/login");
   }
 
-  const headersList = await headers();
-  const host = headersList.get("host") ?? "localhost:3000";
-  const cookieHeader = headersList.get("cookie") ?? "";
-
-  const data = await fetchAdminDashboard(host, cookieHeader);
+  const data = await fetchAdminDashboard();
 
   if (!data) {
     redirect("/");

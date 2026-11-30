@@ -23,6 +23,12 @@ vi.mock("@/components/NavBar", () => ({
   default: vi.fn().mockReturnValue(null),
 }));
 
+vi.mock("@/app/api/v1/tournaments/route", () => ({ GET: vi.fn() }));
+
+vi.mock("next/cache", () => ({
+  unstable_cache: <T>(fn: T) => fn,
+}));
+
 import HomePage, { metadata } from "../page";
 
 describe("HomePage (tournament list at /)", () => {

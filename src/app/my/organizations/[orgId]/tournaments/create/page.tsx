@@ -1,7 +1,8 @@
 import { redirect, notFound } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
-import { selfApiFetch } from "@/lib/http/self-fetch";
+import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
+import { callRoute } from "@/lib/http/call-route";
 import { getAuthClaims, hasOrgPermission } from "@/services/supabase/permission";
 import { TournamentWizardProvider } from "./_components/TournamentWizardContext";
 import WizardShell from "./_components/WizardShell";
@@ -17,7 +18,11 @@ interface OrgData {
 
 async function fetchOrg(orgId: string): Promise<OrgData | null> {
   try {
-    const res = await selfApiFetch(`/api/v1/organizations/${orgId}/dashboard`);
+    const res = await callRoute(
+      getOrgDashboard,
+      `/api/v1/organizations/${orgId}/dashboard`,
+      { orgId },
+    );
     if (!res.ok) return null;
     const json = await res.json();
     return json.data ?? null;

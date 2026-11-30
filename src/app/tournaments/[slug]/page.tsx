@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { headers } from "next/headers";
+import { unstable_cache } from "next/cache";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
@@ -11,6 +11,8 @@ import type {
 } from "./types";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { GET as getTournament } from "@/app/api/v1/tournaments/[slug]/route";
+import { callRoute } from "@/lib/http/call-route";
 import { loadRegisterParticipants } from "./register/_lib/participant";
 import { registrationStatus as computeRegistrationStatus } from "@/lib/tournaments/registration-status";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
@@ -23,29 +25,28 @@ import {
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
 
+async function loadTournament(
+  slug: string,
+): Promise<TournamentDetailType | null> {
+  const res = await callRoute(getTournament, `/api/v1/tournaments/${slug}`, {
+    slug,
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new Error(`GET /api/v1/tournaments/${slug} returned ${res.status}`);
+  }
+  const json = await res.json();
+  return json.data ?? null;
+}
+
 async function fetchTournament(
   slug: string,
 ): Promise<TournamentDetailType | null> {
-  const headersList = await headers();
-  const host = headersList.get("host") ?? "localhost:3000";
-  const protocol =
-    host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https";
-
   try {
-    const res = await fetch(
-      `${protocol}://${host}/api/v1/tournaments/${slug}`,
-      {
-        next: {
-          revalidate: ONE_DAY_SECONDS,
-          tags: [TOURNAMENTS_LIST_TAG, tournamentTag(slug)],
-        },
-      },
-    );
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json.data ?? null;
+    return await unstable_cache(loadTournament, ["tournament-detail"], {
+      revalidate: ONE_DAY_SECONDS,
+      tags: [TOURNAMENTS_LIST_TAG, tournamentTag(slug)],
+    })(slug);
   } catch {
     return null;
   }

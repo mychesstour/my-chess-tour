@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { headers } from "next/headers";
+import { unstable_cache } from "next/cache";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
 import TournamentsClient from "./tournaments/_components/TournamentsClient";
@@ -9,6 +9,8 @@ import type { Tournament } from "./tournaments/types";
 import { ONE_DAY_SECONDS, TOURNAMENTS_LIST_TAG } from "@/lib/tournaments/cache-tags";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { createClient } from "@/services/supabase/server";
+import { GET as listTournaments } from "@/app/api/v1/tournaments/route";
+import { callRoute } from "@/lib/http/call-route";
 
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
@@ -34,25 +36,24 @@ export const metadata: Metadata = {
   },
 };
 
-async function TournamentsData() {
-  const headersList = await headers();
-  const host = headersList.get("host") ?? "localhost:3000";
-  const protocol =
-    host.startsWith("localhost") || host.startsWith("127.0.0.1")
-      ? "http"
-      : "https";
+const loadTournaments = unstable_cache(
+  async (): Promise<Tournament[]> => {
+    const res = await callRoute(listTournaments, "/api/v1/tournaments");
+    if (!res.ok) {
+      throw new Error(`GET /api/v1/tournaments returned ${res.status}`);
+    }
+    const json = await res.json();
+    return json.data ?? [];
+  },
+  ["tournaments-list"],
+  { revalidate: ONE_DAY_SECONDS, tags: [TOURNAMENTS_LIST_TAG] },
+);
 
+async function TournamentsData() {
   let tournaments: Tournament[] = [];
 
   try {
-    const res = await fetch(`${protocol}://${host}/api/v1/tournaments`, {
-      next: { revalidate: ONE_DAY_SECONDS, tags: [TOURNAMENTS_LIST_TAG] },
-    });
-
-    if (res.ok) {
-      const json = await res.json();
-      tournaments = json.data ?? [];
-    }
+    tournaments = await loadTournaments();
   } catch {
     // Network error — render page with empty list rather than crashing
   }

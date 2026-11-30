@@ -1,7 +1,9 @@
 import { redirect, notFound } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
-import { selfApiFetch } from "@/lib/http/self-fetch";
+import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
+import { GET as listNominations } from "@/app/api/v1/organizations/[orgId]/nominations/route";
+import { callRoute } from "@/lib/http/call-route";
 import { getAuthClaims } from "@/services/supabase/permission";
 import type { BankAccountStatus } from "@/services/payouts/bank-account";
 import DashboardClient from "./_components/DashboardClient";
@@ -50,7 +52,11 @@ interface DashboardData {
 
 async function fetchDashboard(orgId: string): Promise<DashboardData | null> {
   try {
-    const res = await selfApiFetch(`/api/v1/organizations/${orgId}/dashboard`);
+    const res = await callRoute(
+      getOrgDashboard,
+      `/api/v1/organizations/${orgId}/dashboard`,
+      { orgId },
+    );
     if (res.status === 404) return null;
     if (res.status === 403 || res.status === 401) return null;
     if (!res.ok) return null;
@@ -67,8 +73,10 @@ async function fetchPendingNominations(
   orgId: string,
 ): Promise<PendingNomination[]> {
   try {
-    const res = await selfApiFetch(
+    const res = await callRoute(
+      listNominations,
       `/api/v1/organizations/${orgId}/nominations`,
+      { orgId },
     );
     if (!res.ok) return [];
     const json = await res.json();
