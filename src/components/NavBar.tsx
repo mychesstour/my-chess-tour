@@ -172,6 +172,15 @@ export default function NavBar() {
               >
                 My Tournaments
               </Link>
+              <Link
+                href="/settings/dependents"
+                onClick={() =>
+                  setDrawerState((current) => closeDrawer(current))
+                }
+                className={`nav-drawer-link ${pathname === "/settings/dependents" ? "nav-drawer-link--active" : ""}`}
+              >
+                Dependents
+              </Link>
 
               <p className="font-cinzel text-text-muted mt-2 px-1 text-xs font-bold tracking-widest uppercase">
                 Organizations
