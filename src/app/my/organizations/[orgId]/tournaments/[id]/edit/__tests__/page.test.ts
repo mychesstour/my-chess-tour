@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockRedirect, mockNotFound, mockSelfFetch, mockGetClaims, mockHasOrgPermission } =
+const { mockRedirect, mockNotFound, mockCallRoute, mockGetClaims, mockHasOrgPermission } =
   vi.hoisted(() => ({
     mockRedirect: vi.fn((url: string) => {
       throw new Error(`NEXT_REDIRECT:${url}`);
@@ -8,7 +8,7 @@ const { mockRedirect, mockNotFound, mockSelfFetch, mockGetClaims, mockHasOrgPerm
     mockNotFound: vi.fn(() => {
       throw new Error("NEXT_NOT_FOUND");
     }),
-    mockSelfFetch: vi.fn(),
+    mockCallRoute: vi.fn(),
     mockGetClaims: vi.fn(),
     mockHasOrgPermission: vi.fn(),
   }));
@@ -18,7 +18,15 @@ vi.mock("next/navigation", () => ({
   notFound: mockNotFound,
 }));
 vi.mock("@/components/NavBar", () => ({ default: vi.fn(() => null) }));
-vi.mock("@/lib/http/self-fetch", () => ({ selfApiFetch: mockSelfFetch }));
+vi.mock("@/lib/http/call-route", () => ({ callRoute: mockCallRoute }));
+vi.mock("@/app/api/v1/organizations/[orgId]/dashboard/route", () => ({ GET: vi.fn() }));
+vi.mock("@/app/api/v1/organizations/[orgId]/tournaments/[id]/route", () => ({
+  GET: vi.fn(),
+}));
+vi.mock(
+  "@/app/api/v1/organizations/[orgId]/tournaments/[id]/prize-funder-contacts/route",
+  () => ({ GET: vi.fn() }),
+);
 vi.mock("@/services/supabase/permission", () => ({
   getAuthClaims: mockGetClaims,
   hasOrgPermission: mockHasOrgPermission,
@@ -97,7 +105,7 @@ function ok(body: Json) {
   return { ok: true, json: async () => body };
 }
 
-/** Routes selfApiFetch: the tournament GET, the org dashboard and the funder contacts. */
+/** Routes callRoute: the tournament GET, the org dashboard and the funder contacts. */
 function serve({
   tournament = TOURNAMENT as Json | undefined,
   extra = { hasPaidRegistration: false } as Json,
@@ -111,7 +119,7 @@ function serve({
   dashboard?: unknown;
   contacts?: unknown;
 } = {}) {
-  mockSelfFetch.mockImplementation(async (url: string) => {
+  mockCallRoute.mockImplementation(async (_handler: unknown, url: string) => {
     if (url.endsWith("/prize-funder-contacts")) return contacts;
     if (url.endsWith("/dashboard")) {
       if (dashboard instanceof Error) throw dashboard;

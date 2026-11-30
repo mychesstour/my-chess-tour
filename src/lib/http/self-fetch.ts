@@ -1,5 +1,3 @@
-import { headers } from "next/headers";
-
 export function resolveRequestOrigin(h: Pick<Headers, "get">): string {
   const host =
     firstValue(h.get("x-forwarded-host")) ?? firstValue(h.get("host"));
@@ -12,22 +10,6 @@ export function resolveRequestOrigin(h: Pick<Headers, "get">): string {
     (isLoopback(host) ? "http" : "https");
 
   return `${proto}://${host}`;
-}
-
-export async function selfApiFetch(
-  path: string,
-  init: Omit<RequestInit, "cache"> = {},
-): Promise<Response> {
-  const h = await headers();
-  const forwarded = new Headers(init.headers);
-  const cookie = h.get("cookie");
-  if (cookie) forwarded.set("cookie", cookie);
-
-  return fetch(`${resolveRequestOrigin(h)}${path}`, {
-    ...init,
-    cache: "no-store",
-    headers: forwarded,
-  });
 }
 
 function firstValue(value: string | null): string | null {
