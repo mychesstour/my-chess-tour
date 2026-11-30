@@ -27,8 +27,10 @@ export default function PaymentStatusView({
     return (
       <div className="mx-auto max-w-lg">
         <div className="card card--featured flex flex-col p-8 text-center">
-          <div className="confirm-icon">✓</div>
-          <h2 className="confirm-title">Payment Successful</h2>
+          <div className="confirm-icon" aria-hidden="true">
+            ✓
+          </div>
+          <h1 className="confirm-title">Payment Successful</h1>
           <p className="confirm-body">
             {participant
               ? `Your payment has been confirmed. ${participant.firstName}'s registration is now active. We look forward to seeing them at the tournament.`
@@ -58,8 +60,10 @@ export default function PaymentStatusView({
     return (
       <div className="mx-auto max-w-lg">
         <div className="card card--featured flex flex-col p-8 text-center">
-          <div className="confirm-icon confirm-icon--danger">✗</div>
-          <h2 className="confirm-title">Payment Not Completed</h2>
+          <div className="confirm-icon confirm-icon--danger" aria-hidden="true">
+            ✗
+          </div>
+          <h1 className="confirm-title">Payment Not Completed</h1>
           <p className="confirm-body">
             {participant
               ? `Your payment was not completed, so ${participant.firstName}'s registration is not yet confirmed. Please try again.`
@@ -86,7 +90,7 @@ export default function PaymentStatusView({
   return (
     <div className="mx-auto max-w-lg">
       <div className="card card--featured flex flex-col p-8 text-center">
-        <h2 className="confirm-title">No registration found</h2>
+        <h1 className="confirm-title">No registration found</h1>
         <p className="confirm-body">
           {participant
             ? `We couldn't find a registration for ${participant.firstName} in this tournament.`
