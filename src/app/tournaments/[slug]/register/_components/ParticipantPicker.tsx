@@ -36,6 +36,7 @@ export default function ParticipantPicker({ participants, selectedId }: Props) {
       <div className="relative">
         <select
           id="register-participant"
+          aria-describedby="register-participant-hint"
           value={selectedId}
           onChange={(e) => choose(e.target.value)}
           disabled={pending}
@@ -47,11 +48,17 @@ export default function ParticipantPicker({ participants, selectedId }: Props) {
             </option>
           ))}
         </select>
-        <span className="text-text-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs">
+        <span
+          className="text-text-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs"
+          aria-hidden="true"
+        >
           ▾
         </span>
       </div>
-      <p className="font-lato text-text-muted text-xs">
+      <p
+        id="register-participant-hint"
+        className="font-lato text-text-muted text-xs"
+      >
         You can register yourself or a player you look after. Manage them under
         Settings, Dependents.
       </p>

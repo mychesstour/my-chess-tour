@@ -136,11 +136,11 @@ export default function CompleteProfilePrompt({
 
   return (
     <div className="card card--featured flex flex-col gap-3 p-6">
-      <p className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase">
+      <h2 className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase">
         {playerName
           ? `A few of ${playerName}'s details are needed for this tournament`
           : "A few details are needed for this tournament"}
-      </p>
+      </h2>
 
       {needs("gender") && (
         <label className="flex flex-col gap-1">
@@ -175,10 +175,14 @@ export default function CompleteProfilePrompt({
 
       {needs("nationality") && (
         <div className="flex flex-col gap-1">
-          <span className="font-lato text-text-secondary text-sm">
+          <label
+            htmlFor="complete-profile-nationality"
+            className="font-lato text-text-secondary text-sm"
+          >
             {FIELD_LABELS.nationality}
-          </span>
+          </label>
           <CountryDropdown
+            id="complete-profile-nationality"
             placeholder={`Select ${whose} nationality`}
             onChange={(c) => setNationality(c.name)}
           />
@@ -198,6 +202,7 @@ export default function CompleteProfilePrompt({
               setFideId(e.target.value.replace(/\D/g, "").slice(0, 10))
             }
             placeholder="e.g. 5834567"
+            aria-describedby="complete-profile-id-note"
             className={inputClass}
           />
         </label>
@@ -216,19 +221,27 @@ export default function CompleteProfilePrompt({
               setMcfId(e.target.value.replace(/\D/g, "").slice(0, 10))
             }
             placeholder="e.g. 12345"
+            aria-describedby="complete-profile-id-note"
             className={inputClass}
           />
         </label>
       )}
 
       {hasIdField && (
-        <p className="font-lato text-text-muted text-xs">
+        <p
+          id="complete-profile-id-note"
+          className="font-lato text-text-muted text-xs"
+        >
           These IDs can only be set once — contact support if you need to change
           them later.
         </p>
       )}
 
-      {error && <p className="font-lato text-sm text-red-400">{error}</p>}
+      {error && (
+        <p className="font-lato text-sm text-red-400" role="alert">
+          {error}
+        </p>
+      )}
 
       <button
         type="button"

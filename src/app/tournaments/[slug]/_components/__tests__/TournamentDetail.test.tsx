@@ -612,9 +612,23 @@ describe("CTA button auth states", () => {
     expect(html).toContain("Sign In to Register");
   });
 
-  it("disables CTA button when not authenticated", () => {
+  it("links a signed-out player to sign in and back to registration", () => {
     const html = render({}, false);
-    expect(html).toContain("disabled");
+    expect(html).toContain(
+      'href="/auth/login?redirectTo=%2Ftournaments%2Fkl-open-rapid-2026%2Fregister&amp;message=login-required"',
+    );
+    expect(html).not.toContain("disabled");
+  });
+
+  it("hides decorative symbols and names the register card as a heading", () => {
+    const html = render({}, false);
+    expect(html).toContain('<span aria-hidden="true">✉</span>');
+    expect(html).toContain('<span aria-hidden="true">↗</span>');
+    expect(html).toContain(
+      '<span class="sr-only"> (opens in a new tab)</span>',
+    );
+    expect(html).toContain('<span aria-hidden="true">⏰ </span>');
+    expect(html).toMatch(/<h2[^>]*>Register for this tournament<\/h2>/);
   });
 
   it("shows 'Full Capacity' and disables button for authenticated when no spots remain", () => {

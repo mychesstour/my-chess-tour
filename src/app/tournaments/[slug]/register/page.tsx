@@ -113,7 +113,9 @@ async function RegisterPageContent({
   const claims = await getAuthClaims();
 
   if (!claims) {
-    redirect(`/auth/login?next=/tournaments/${slug}/register`);
+    redirect(
+      `/auth/login?redirectTo=${encodeURIComponent(`/tournaments/${slug}/register`)}&message=login-required`,
+    );
   }
 
   const choice = await loadRegisterParticipants(

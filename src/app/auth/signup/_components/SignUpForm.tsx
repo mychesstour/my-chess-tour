@@ -16,6 +16,27 @@ import { useSignUpForm } from "./SignUpContext";
 import TermsModal from "./TermsModal";
 import PrivacyModal from "./PrivacyModal";
 
+const FIELD_ORDER: (keyof RegistrationErrors)[] = [
+  "firstName",
+  "lastName",
+  "dateOfBirth",
+  "email",
+  "password",
+  "confirmPassword",
+  "terms",
+];
+
+const PASSWORD_REQUIREMENTS: {
+  key: keyof ReturnType<typeof checkPasswordRequirements>;
+  label: string;
+}[] = [
+  { key: "minLength", label: "8+ characters" },
+  { key: "hasUppercase", label: "1 uppercase letter" },
+  { key: "hasNumber", label: "1 number" },
+  { key: "hasLowercase", label: "1 lowercase letter" },
+  { key: "hasSymbol", label: "1 symbol (!@#$…)" },
+];
+
 export default function SignUpForm() {
   const { form, setForm } = useSignUpForm();
   const router = useRouter();
@@ -34,6 +55,9 @@ export default function SignUpForm() {
 
   const submittable = isRegistrationFormSubmittable(form);
 
+  const describedBy = (...ids: (string | false | undefined)[]) =>
+    ids.filter(Boolean).join(" ") || undefined;
+
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitted(true);
@@ -41,7 +65,11 @@ export default function SignUpForm() {
     const { errors: validationErrors, isValid } =
       validateRegistrationForm(form);
     setErrors(validationErrors);
-    if (!isValid) return;
+    if (!isValid) {
+      const firstInvalid = FIELD_ORDER.find((field) => validationErrors[field]);
+      if (firstInvalid) document.getElementById(firstInvalid)?.focus();
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -120,17 +148,22 @@ export default function SignUpForm() {
                   <label className="input-label" htmlFor="firstName">
                     First Name
                   </label>
-                  <span
+                  <button
+                    type="button"
                     className="help-icon"
-                    tabIndex={0}
                     aria-label="First name help"
+                    aria-describedby="firstName-help"
                   >
                     ?
-                    <div className="tooltip" role="tooltip">
+                    <span
+                      id="firstName-help"
+                      className="tooltip"
+                      role="tooltip"
+                    >
                       Your own name, as it appears on your IC or passport. It
                       goes on your tournament entries and FIDE records.
-                    </div>
-                  </span>
+                    </span>
+                  </button>
                 </div>
                 <input
                   id="firstName"
@@ -143,9 +176,10 @@ export default function SignUpForm() {
                   }
                   autoComplete="given-name"
                   aria-invalid={!!errors.firstName}
-                  aria-describedby={
-                    errors.firstName ? "firstName-error" : undefined
-                  }
+                  aria-describedby={describedBy(
+                    errors.firstName && "firstName-error",
+                    "firstName-help",
+                  )}
                 />
                 {errors.firstName && (
                   <p id="firstName-error" className="input-hint error">
@@ -159,17 +193,18 @@ export default function SignUpForm() {
                   <label className="input-label" htmlFor="lastName">
                     Last Name
                   </label>
-                  <span
+                  <button
+                    type="button"
                     className="help-icon"
-                    tabIndex={0}
                     aria-label="Last name help"
+                    aria-describedby="lastName-help"
                   >
                     ?
-                    <div className="tooltip" role="tooltip">
+                    <span id="lastName-help" className="tooltip" role="tooltip">
                       Your surname, or your father&apos;s name without bin,
                       binti, a/l, a/p or anak, as on your IC or passport.
-                    </div>
-                  </span>
+                    </span>
+                  </button>
                 </div>
                 <input
                   id="lastName"
@@ -182,9 +217,10 @@ export default function SignUpForm() {
                   }
                   autoComplete="family-name"
                   aria-invalid={!!errors.lastName}
-                  aria-describedby={
-                    errors.lastName ? "lastName-error" : undefined
-                  }
+                  aria-describedby={describedBy(
+                    errors.lastName && "lastName-error",
+                    "lastName-help",
+                  )}
                 />
                 {errors.lastName && (
                   <p id="lastName-error" className="input-hint error">
@@ -283,7 +319,10 @@ export default function SignUpForm() {
                   }
                   autoComplete="new-password"
                   aria-invalid={!!errors.password}
-                  aria-describedby="password-requirements"
+                  aria-describedby={describedBy(
+                    errors.password && "password-error",
+                    "password-requirements",
+                  )}
                 />
                 <button
                   type="button"
@@ -306,6 +345,7 @@ export default function SignUpForm() {
                 aria-valuenow={passwordStrength}
                 aria-valuemin={0}
                 aria-valuemax={5}
+                aria-valuetext={`${passwordStrength} of 5 requirements met`}
               >
                 <div
                   className="strength-fill"
@@ -313,40 +353,32 @@ export default function SignUpForm() {
                 />
               </div>
 
+              {errors.password && (
+                <p id="password-error" className="input-hint error">
+                  {errors.password}
+                </p>
+              )}
+
               {/* Requirements */}
               <div
                 id="password-requirements"
                 className={`pw-requirements${submitted && errors.password ? " pw-requirements--error" : ""}`}
               >
                 <p className="pw-req-title">Password must contain</p>
-                <div className="pw-req-grid">
-                  <div
-                    className={`pw-req${passwordReqs.minLength ? " pw-req--met" : ""}`}
-                  >
-                    <div className="pw-req-dot" />
-                    8+ characters
-                  </div>
-                  <div
-                    className={`pw-req${passwordReqs.hasUppercase ? " pw-req--met" : ""}`}
-                  >
-                    <div className="pw-req-dot" />1 uppercase letter
-                  </div>
-                  <div
-                    className={`pw-req${passwordReqs.hasNumber ? " pw-req--met" : ""}`}
-                  >
-                    <div className="pw-req-dot" />1 number
-                  </div>
-                  <div
-                    className={`pw-req${passwordReqs.hasLowercase ? " pw-req--met" : ""}`}
-                  >
-                    <div className="pw-req-dot" />1 lowercase letter
-                  </div>
-                  <div
-                    className={`pw-req${passwordReqs.hasSymbol ? " pw-req--met" : ""}`}
-                  >
-                    <div className="pw-req-dot" />1 symbol (!@#$…)
-                  </div>
-                </div>
+                <ul className="pw-req-grid">
+                  {PASSWORD_REQUIREMENTS.map(({ key, label }) => (
+                    <li
+                      key={key}
+                      className={`pw-req${passwordReqs[key] ? " pw-req--met" : ""}`}
+                    >
+                      <div className="pw-req-dot" aria-hidden="true" />
+                      {label}
+                      <span className="sr-only">
+                        {passwordReqs[key] ? " (met)" : " (not met)"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
 
@@ -409,6 +441,7 @@ export default function SignUpForm() {
                   setForm((f) => ({ ...f, termsAccepted: e.target.checked }))
                 }
                 aria-label="I agree to the Terms of Service and Privacy Policy"
+                aria-invalid={!!errors.terms}
                 aria-describedby={errors.terms ? "terms-error" : undefined}
               />
               <label

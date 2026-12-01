@@ -80,4 +80,15 @@ describe("ParticipantPicker", () => {
     fireEvent.change(select, { target: { value: "dep-2" } });
     expect(mockPush).not.toHaveBeenCalled();
   });
+
+  it("describes the picker with its hint", () => {
+    render(<ParticipantPicker participants={PARTICIPANTS} selectedId="u1" />);
+    const select = screen.getByLabelText("Who is playing?");
+    expect(select.getAttribute("aria-describedby")).toBe(
+      "register-participant-hint",
+    );
+    expect(
+      document.getElementById("register-participant-hint")?.textContent,
+    ).toMatch(/register yourself or a player you look after/);
+  });
 });

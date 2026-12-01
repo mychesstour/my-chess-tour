@@ -295,4 +295,71 @@ describe("SignUpForm", () => {
     });
     expect(input.type).toBe("password");
   });
+
+  it("moves focus to the first invalid field on submit", async () => {
+    renderForm();
+    fireEvent.change(screen.getByLabelText("First Name"), {
+      target: { value: "Alice" },
+    });
+    await act(async () => {
+      fireEvent.submit(getForm());
+    });
+    expect(document.activeElement).toBe(screen.getByLabelText("Last Name"));
+  });
+
+  it("describes the name fields with their help text", () => {
+    renderForm();
+    expect(
+      screen.getByLabelText("First Name").getAttribute("aria-describedby"),
+    ).toContain("firstName-help");
+    expect(document.getElementById("firstName-help")?.textContent).toMatch(
+      /as it appears on your IC or passport/,
+    );
+    expect(
+      screen.getByRole("button", { name: "Last name help" }),
+    ).toBeDefined();
+  });
+
+  it("tells a screen reader which password requirements are met", () => {
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "abcdefgh" },
+    });
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toContain("8+ characters (met)");
+    expect(items).toContain("1 uppercase letter (not met)");
+    expect(screen.getByRole("meter").getAttribute("aria-valuetext")).toBe(
+      "2 of 5 requirements met",
+    );
+  });
+
+  it("shows the password error and links it to the field", async () => {
+    renderForm();
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "short" },
+    });
+    await act(async () => {
+      fireEvent.submit(getForm());
+    });
+    const password = screen.getByLabelText("Password");
+    expect(password.getAttribute("aria-invalid")).toBe("true");
+    expect(password.getAttribute("aria-describedby")).toBe(
+      "password-error password-requirements",
+    );
+    expect(document.getElementById("password-error")?.textContent).toBe(
+      "Password does not meet the requirements",
+    );
+  });
+
+  it("marks the terms checkbox invalid when it isn't ticked", async () => {
+    renderForm();
+    await act(async () => {
+      fireEvent.submit(getForm());
+    });
+    expect(
+      screen
+        .getByLabelText("I agree to the Terms of Service and Privacy Policy")
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
+  });
 });

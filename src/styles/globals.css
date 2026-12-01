@@ -63,7 +63,7 @@
   /* Gold */
   --color-gold-bright: #c9a84c;
   --color-gold-deep: #a07c2c;
-  --color-gold-muted: #7a6e55;
+  --color-gold-muted: #9c8e70;
   --color-gold-dim: #5a5040;
   --color-gold-ghost: #2e2a1e;
 
@@ -71,7 +71,7 @@
   --color-text-primary: #e8d9b4;
   --color-text-body: #d4c5a0;
   --color-text-secondary: #a89878;
-  --color-text-muted: #7a6e55;
+  --color-text-muted: #9c8e70;
   --color-text-disabled: #4a4030;
 
   /* Borders */
@@ -127,7 +127,7 @@
   --color-bg-sunken: #ebe5db;
 
   /* Gold — darker for contrast on light backgrounds */
-  --color-gold-bright: #8a6e24;
+  --color-gold-bright: #7d6420;
   --color-gold-deep: #6e5818;
   --color-gold-muted: #6e5d38;
   --color-gold-dim: #c4b490;
@@ -137,7 +137,7 @@
   --color-text-primary: #1c1810;
   --color-text-body: #3a3428;
   --color-text-secondary: #5a5040;
-  --color-text-muted: #8a7e68;
+  --color-text-muted: #6e6450;
   --color-text-disabled: #c0b8a8;
 
   /* Semantic */
@@ -445,11 +445,11 @@
   }
 
   .label-optional {
-    @apply font-lato text-text-disabled text-sm font-light tracking-normal normal-case;
+    @apply font-lato text-text-muted text-sm font-light tracking-normal normal-case;
   }
 
   .help-icon {
-    @apply border-gold-dim font-lato text-gold-dim relative inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border bg-transparent text-sm font-normal transition duration-200;
+    @apply border-gold-muted font-lato text-gold-muted relative inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border bg-transparent text-sm font-normal transition duration-200;
   }
   .help-icon:hover,
   .help-icon:focus {
@@ -472,7 +472,7 @@
     box-shadow: 0 0 0 3px var(--color-grandiose-hover);
   }
   .input::placeholder {
-    @apply text-text-disabled;
+    @apply text-text-muted;
   }
   .input:disabled {
     @apply cursor-not-allowed opacity-60;

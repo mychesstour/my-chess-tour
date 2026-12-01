@@ -190,3 +190,71 @@ describe("TournamentTabs — active tab styling", () => {
     expect(detailsBtn.className).toContain("border-transparent");
   });
 });
+
+describe("TournamentTabs — accessibility", () => {
+  function renderTabs() {
+    render(
+      <TournamentTabs
+        tournamentDetailsContent={detailsContent}
+        startingRankContent={startingRankContent}
+      />,
+    );
+  }
+
+  it("exposes a tablist with the selected tab and its panel", () => {
+    renderTabs();
+    expect(screen.getByRole("tablist").getAttribute("aria-label")).toBe(
+      "Tournament sections",
+    );
+    const details = screen.getByRole("tab", { name: "Tournament Details" });
+    const rank = screen.getByRole("tab", { name: "Starting Rank" });
+    expect(details.getAttribute("aria-selected")).toBe("true");
+    expect(rank.getAttribute("aria-selected")).toBe("false");
+    expect(details.tabIndex).toBe(0);
+    expect(rank.tabIndex).toBe(-1);
+    const panel = screen.getByRole("tabpanel", { name: "Tournament Details" });
+    expect(details.getAttribute("aria-controls")).toBe(panel.id);
+    expect(panel.textContent).toBe("Tournament Details Content");
+  });
+
+  it("labels the panel with the Starting Rank tab when it is selected", () => {
+    mockTabParam = "starting-rank";
+    renderTabs();
+    expect(
+      screen.getByRole("tabpanel", { name: "Starting Rank" }).textContent,
+    ).toBe("Starting Rank Content");
+  });
+
+  it.each([
+    ["ArrowRight", "/tournaments/t1?tab=starting-rank"],
+    ["ArrowLeft", "/tournaments/t1?tab=starting-rank"],
+    ["End", "/tournaments/t1?tab=starting-rank"],
+  ])("moves to the other tab with %s", (key, url) => {
+    renderTabs();
+    const details = screen.getByRole("tab", { name: "Tournament Details" });
+    fireEvent.keyDown(details, { key });
+    expect(mockReplace).toHaveBeenCalledWith(url, { scroll: false });
+    expect(document.activeElement).toBe(
+      screen.getByRole("tab", { name: "Starting Rank" }),
+    );
+  });
+
+  it("goes back to the first tab with Home", () => {
+    mockTabParam = "starting-rank";
+    renderTabs();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Starting Rank" }), {
+      key: "Home",
+    });
+    expect(mockReplace).toHaveBeenCalledWith("/tournaments/t1", {
+      scroll: false,
+    });
+  });
+
+  it("ignores other keys", () => {
+    renderTabs();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Tournament Details" }), {
+      key: "Enter",
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+});

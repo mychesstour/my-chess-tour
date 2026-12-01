@@ -61,8 +61,7 @@ export default function LoginForm({
           <div className="auth-card card mx-0 my-auto max-w-100 text-center">
             <div
               className="confirm-icon confirm-icon--danger"
-              role="img"
-              aria-label="Account locked"
+              aria-hidden="true"
             >
               ♙
             </div>
@@ -130,7 +129,7 @@ export default function LoginForm({
               <span className="mt-px shrink-0 text-sm" aria-hidden="true">
                 ⚠
               </span>
-              <p className="error-text">
+              <p id="login-error" className="error-text">
                 {state.error}
                 {state.attemptsRemaining !== null &&
                   state.attemptsRemaining > 0 && (
@@ -166,6 +165,8 @@ export default function LoginForm({
                 placeholder="you@example.com"
                 autoComplete="email"
                 required
+                aria-invalid={!!state.error}
+                aria-describedby={state.error ? "login-error" : undefined}
                 value={emailValue}
                 onChange={(e) => setEmailValue(e.target.value)}
               />
@@ -187,6 +188,8 @@ export default function LoginForm({
                   placeholder="Your password"
                   autoComplete="current-password"
                   required
+                  aria-invalid={!!state.error}
+                  aria-describedby={state.error ? "login-error" : undefined}
                   value={passwordValue}
                   onChange={(e) => setPasswordValue(e.target.value)}
                 />
