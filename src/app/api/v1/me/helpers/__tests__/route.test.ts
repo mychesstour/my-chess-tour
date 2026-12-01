@@ -251,7 +251,7 @@ describe("POST /api/v1/me/helpers", () => {
     );
     expect(res.status).toBe(429);
     expect(hitWindow).toHaveBeenCalledWith(
-      `ratelimit:helperInvite:user:${PLAYER}`,
+      `development:ratelimit:helperInvite:user:${PLAYER}`,
       expect.any(Number),
       expect.any(Number),
     );

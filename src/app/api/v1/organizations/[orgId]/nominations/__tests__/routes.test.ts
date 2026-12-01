@@ -193,7 +193,7 @@ describe("PUT .../beneficiary", () => {
     const res = await callNominate({ beneficiary_organization_id: NOMINEE });
 
     expect(hitWindow).toHaveBeenCalledWith(
-      `ratelimit:payoutNomination:user:${USER_ID}`,
+      `development:ratelimit:payoutNomination:user:${USER_ID}`,
       20,
       3600,
     );

@@ -383,7 +383,7 @@ describe("POST /api/v1/me/dependents", () => {
     );
     expect(res.status).toBe(429);
     expect(hitWindow).toHaveBeenCalledWith(
-      `ratelimit:dependentSave:user:${GUARDIAN}`,
+      `development:ratelimit:dependentSave:user:${GUARDIAN}`,
       expect.any(Number),
       expect.any(Number),
     );

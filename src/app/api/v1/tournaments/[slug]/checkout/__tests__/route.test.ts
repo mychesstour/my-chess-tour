@@ -821,7 +821,7 @@ describe("POST /api/v1/tournaments/:slug/checkout — rate limit (#613)", () => 
     });
 
     expect(hitWindow).toHaveBeenCalledWith(
-      `ratelimit:checkout:user:${appIdFor(USER_ID)}`,
+      `development:ratelimit:checkout:user:${appIdFor(USER_ID)}`,
       10,
       600,
     );

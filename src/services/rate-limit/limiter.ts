@@ -5,10 +5,9 @@ import {
   internalErrorResponse,
   logInternalError,
 } from "@/lib/http/internal-error";
+import { redisKey } from "@/services/redis/key";
 import { hitWindow } from "./window";
 import { RATE_LIMITS, type RateLimitName, type RateLimitRule } from "./limits";
-
-const KEY_PREFIX = "ratelimit:";
 
 export interface RateLimitSubject {
   ip: string | null;
@@ -27,22 +26,21 @@ export async function checkRateLimit(
   { ip, userId }: RateLimitSubject,
 ): Promise<number> {
   const rule: RateLimitRule = RATE_LIMITS[name];
-  const base = `${KEY_PREFIX}${name}:`;
+  const key = (scope: string, id: string) =>
+    redisKey("ratelimit", name, scope, id);
   const hits: Promise<number>[] = [];
 
   if (rule.perUser && userId) {
-    hits.push(
-      hitWindow(`${base}user:${userId}`, rule.perUser, rule.windowSeconds),
-    );
+    hits.push(hitWindow(key("user", userId), rule.perUser, rule.windowSeconds));
   }
   if (ip) {
     if (rule.perIp) {
-      hits.push(hitWindow(`${base}ip:${ip}`, rule.perIp, rule.windowSeconds));
+      hits.push(hitWindow(key("ip", ip), rule.perIp, rule.windowSeconds));
     }
     if (rule.perIpSignedOut && !userId) {
       hits.push(
         hitWindow(
-          `${base}signed-out-ip:${ip}`,
+          key("signed-out-ip", ip),
           rule.perIpSignedOut,
           rule.windowSeconds,
         ),

@@ -191,11 +191,11 @@ describe("POST /api/v1/feedback", () => {
 
       expect(res.status).toBe(201);
       expect(keysHit()).toEqual([
-        "ratelimit:feedback:ip:203.0.113.7",
-        "ratelimit:feedback:signed-out-ip:203.0.113.7",
+        "development:ratelimit:feedback:ip:203.0.113.7",
+        "development:ratelimit:feedback:signed-out-ip:203.0.113.7",
       ]);
       expect(mockHitWindow).toHaveBeenCalledWith(
-        "ratelimit:feedback:signed-out-ip:203.0.113.7",
+        "development:ratelimit:feedback:signed-out-ip:203.0.113.7",
         3,
         3600,
       );
@@ -208,16 +208,16 @@ describe("POST /api/v1/feedback", () => {
     it("rate limits a signed-in report by IP and account", async () => {
       await POST(makeRequest(validBody));
       expect(keysHit()).toEqual([
-        `ratelimit:feedback:user:${appIdFor(AUTH_USER_ID)}`,
-        "ratelimit:feedback:ip:203.0.113.7",
+        `development:ratelimit:feedback:user:${appIdFor(AUTH_USER_ID)}`,
+        "development:ratelimit:feedback:ip:203.0.113.7",
       ]);
       expect(mockHitWindow).toHaveBeenCalledWith(
-        `ratelimit:feedback:user:${appIdFor(AUTH_USER_ID)}`,
+        `development:ratelimit:feedback:user:${appIdFor(AUTH_USER_ID)}`,
         5,
         3600,
       );
       expect(mockHitWindow).toHaveBeenCalledWith(
-        "ratelimit:feedback:ip:203.0.113.7",
+        "development:ratelimit:feedback:ip:203.0.113.7",
         10,
         3600,
       );

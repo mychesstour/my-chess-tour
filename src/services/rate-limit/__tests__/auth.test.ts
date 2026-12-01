@@ -58,7 +58,7 @@ describe("startResendCooldown", () => {
     mockCountHit.mockResolvedValue({ count: 1, ttl: 900 });
     expect(await startResendCooldown("User@Example.com")).toBe(0);
     expect(mockCountHit).toHaveBeenCalledWith(
-      "resend-cooldown:user@example.com",
+      "development:resend-cooldown:user@example.com",
       900,
     );
   });
@@ -73,7 +73,7 @@ describe("clearResendCooldown", () => {
   it("drops the cooldown counter", async () => {
     await clearResendCooldown("user@example.com");
     expect(mockResetCount).toHaveBeenCalledWith(
-      "resend-cooldown:user@example.com",
+      "development:resend-cooldown:user@example.com",
     );
   });
 });
@@ -83,7 +83,7 @@ describe("verify attempts", () => {
     mockCountHit.mockResolvedValue({ count: 3, ttl: 800 });
     expect(await recordVerifyAttempt("user@example.com")).toBe(3);
     expect(mockCountHit).toHaveBeenCalledWith(
-      "verify-attempts:user@example.com",
+      "development:verify-attempts:user@example.com",
       900,
     );
   });
@@ -92,12 +92,12 @@ describe("verify attempts", () => {
     mockPeekCount.mockResolvedValue(2);
     expect(await getVerifyAttempts("user@example.com")).toBe(2);
     expect(mockPeekCount).toHaveBeenCalledWith(
-      "verify-attempts:user@example.com",
+      "development:verify-attempts:user@example.com",
     );
 
     await resetVerifyAttempts("user@example.com");
     expect(mockResetCount).toHaveBeenCalledWith(
-      "verify-attempts:user@example.com",
+      "development:verify-attempts:user@example.com",
     );
   });
 });
@@ -106,7 +106,9 @@ describe("getLoginLock", () => {
   it("returns 0 when there is no lock", async () => {
     mockTtl.mockResolvedValue(-2);
     expect(await getLoginLock("User@Example.com")).toBe(0);
-    expect(mockTtl).toHaveBeenCalledWith("login:lock:user@example.com");
+    expect(mockTtl).toHaveBeenCalledWith(
+      "development:login:lock:user@example.com",
+    );
   });
 
   it("returns the seconds left on a lock", async () => {
@@ -125,7 +127,7 @@ describe("recordLoginFailure", () => {
     mockCountHit.mockResolvedValue({ count: 3, ttl: 700 });
     expect(await recordLoginFailure("User@Example.com")).toBe(2);
     expect(mockCountHit).toHaveBeenCalledWith(
-      "login:attempts:user@example.com",
+      "development:login:attempts:user@example.com",
       LOGIN_LOCK_SECONDS,
     );
     expect(mockSet).not.toHaveBeenCalled();
@@ -134,11 +136,15 @@ describe("recordLoginFailure", () => {
   it("locks the email on the 5th failure and drops the counter", async () => {
     mockCountHit.mockResolvedValue({ count: 5, ttl: 700 });
     expect(await recordLoginFailure("user@example.com")).toBe(0);
-    expect(mockSet).toHaveBeenCalledWith("login:lock:user@example.com", 1, {
-      ex: LOGIN_LOCK_SECONDS,
-    });
+    expect(mockSet).toHaveBeenCalledWith(
+      "development:login:lock:user@example.com",
+      1,
+      {
+        ex: LOGIN_LOCK_SECONDS,
+      },
+    );
     expect(mockResetCount).toHaveBeenCalledWith(
-      "login:attempts:user@example.com",
+      "development:login:attempts:user@example.com",
     );
   });
 });
@@ -147,8 +153,8 @@ describe("clearLoginAttempts", () => {
   it("drops both the counter and the lock", async () => {
     await clearLoginAttempts("User@Example.com");
     expect(mockDel).toHaveBeenCalledWith(
-      "login:attempts:user@example.com",
-      "login:lock:user@example.com",
+      "development:login:attempts:user@example.com",
+      "development:login:lock:user@example.com",
     );
   });
 });

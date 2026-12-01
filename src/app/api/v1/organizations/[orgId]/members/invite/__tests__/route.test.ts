@@ -194,7 +194,7 @@ describe("POST /api/v1/organizations/:orgId/members/invite", () => {
       const res = await call();
 
       expect(hitWindow).toHaveBeenCalledWith(
-        `ratelimit:memberInvite:user:${USER_ID}`,
+        `development:ratelimit:memberInvite:user:${USER_ID}`,
         30,
         3600,
       );

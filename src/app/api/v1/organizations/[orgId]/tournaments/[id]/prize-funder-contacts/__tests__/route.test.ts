@@ -119,7 +119,7 @@ describe("PUT prize-funder-contacts", () => {
     vi.mocked(hitWindow).mockResolvedValueOnce(1200);
     const res = await put({ contacts: [{ funder_name: "Acme", funder_email: "pay@acme.test" }] });
 
-    expect(hitWindow).toHaveBeenCalledWith(`ratelimit:funderLinks:user:${USER_ID}`, 30, 3600);
+    expect(hitWindow).toHaveBeenCalledWith(`development:ratelimit:funderLinks:user:${USER_ID}`, 30, 3600);
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("1200");
     expect(mockRpc).not.toHaveBeenCalled();

@@ -41,11 +41,11 @@ describe("checkRateLimit", () => {
       await checkRateLimit("checkout", { ip: "1.2.3.4", userId: "u1" }),
     ).toBe(0);
     expect(keysHit()).toEqual([
-      "ratelimit:checkout:user:u1",
-      "ratelimit:checkout:ip:1.2.3.4",
+      "development:ratelimit:checkout:user:u1",
+      "development:ratelimit:checkout:ip:1.2.3.4",
     ]);
     expect(mockHitWindow).toHaveBeenCalledWith(
-      "ratelimit:checkout:user:u1",
+      "development:ratelimit:checkout:user:u1",
       RATE_LIMITS.checkout.perUser,
       RATE_LIMITS.checkout.windowSeconds,
     );
@@ -54,21 +54,21 @@ describe("checkRateLimit", () => {
   it("adds the signed-out IP bucket only when nobody is signed in", async () => {
     await checkRateLimit("feedback", { ip: "1.2.3.4", userId: null });
     expect(keysHit()).toEqual([
-      "ratelimit:feedback:ip:1.2.3.4",
-      "ratelimit:feedback:signed-out-ip:1.2.3.4",
+      "development:ratelimit:feedback:ip:1.2.3.4",
+      "development:ratelimit:feedback:signed-out-ip:1.2.3.4",
     ]);
 
     mockHitWindow.mockClear();
     await checkRateLimit("feedback", { ip: "1.2.3.4", userId: "u1" });
     expect(keysHit()).toEqual([
-      "ratelimit:feedback:user:u1",
-      "ratelimit:feedback:ip:1.2.3.4",
+      "development:ratelimit:feedback:user:u1",
+      "development:ratelimit:feedback:ip:1.2.3.4",
     ]);
   });
 
   it("skips IP buckets when there is no trustworthy client IP", async () => {
     await checkRateLimit("checkout", { ip: null, userId: "u1" });
-    expect(keysHit()).toEqual(["ratelimit:checkout:user:u1"]);
+    expect(keysHit()).toEqual(["development:ratelimit:checkout:user:u1"]);
   });
 
   it("does nothing when no bucket applies", async () => {
@@ -78,8 +78,8 @@ describe("checkRateLimit", () => {
 
   it("returns the longest wait across the buckets that are over", async () => {
     waitsByKey({
-      "ratelimit:checkout:user:u1": 120,
-      "ratelimit:checkout:ip:1.2.3.4": 400,
+      "development:ratelimit:checkout:user:u1": 120,
+      "development:ratelimit:checkout:ip:1.2.3.4": 400,
     });
     expect(
       await checkRateLimit("checkout", { ip: "1.2.3.4", userId: "u1" }),
@@ -149,7 +149,7 @@ describe("enforceRateLimit", () => {
   });
 
   it("returns a 429 with the rule's message when over", async () => {
-    waitsByKey({ "ratelimit:checkout:user:u1": 90 });
+    waitsByKey({ "development:ratelimit:checkout:user:u1": 90 });
     const res = await enforceRateLimit("checkout", request, "u1");
     expect(res?.status).toBe(429);
     expect(res?.headers.get("Retry-After")).toBe("90");
@@ -191,16 +191,16 @@ describe("enforceApiBaseline", () => {
     expect(
       await enforceApiBaseline(apiRequest("/api/v1/profile"), "auth-1"),
     ).toBeNull();
-    expect(keysHit()).toEqual(["ratelimit:api:user:auth-1"]);
+    expect(keysHit()).toEqual(["development:ratelimit:api:user:auth-1"]);
     expect(mockHitWindow).toHaveBeenCalledWith(
-      "ratelimit:api:user:auth-1",
+      "development:ratelimit:api:user:auth-1",
       RATE_LIMITS.api.perUser,
       RATE_LIMITS.api.windowSeconds,
     );
   });
 
   it("429s once the user is over the baseline", async () => {
-    waitsByKey({ "ratelimit:api:user:auth-1": 30 });
+    waitsByKey({ "development:ratelimit:api:user:auth-1": 30 });
     const res = await enforceApiBaseline(
       apiRequest("/api/v1/profile"),
       "auth-1",

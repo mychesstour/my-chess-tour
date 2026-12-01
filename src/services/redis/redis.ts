@@ -1,4 +1,5 @@
 import { Redis } from "@upstash/redis";
+import { redisKey } from "./key";
 
 const url = process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -11,11 +12,10 @@ if (!url || !token) {
 
 export const redis = new Redis({ url, token });
 
-const VERIFY_PREFIX = "verify:";
 export const VERIFY_TTL_SECONDS = 15 * 60;
 
 export function verifyKey(email: string) {
-  return `${VERIFY_PREFIX}${email.toLowerCase()}`;
+  return redisKey("verify", email.toLowerCase());
 }
 
 export async function storeVerificationCode(email: string, code: string) {
