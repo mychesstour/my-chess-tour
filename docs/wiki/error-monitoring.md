@@ -35,10 +35,29 @@ The `console.error` row matters most. Most failures in this app never throw: a r
 | `SENTRY_PROJECT` | Project slug | ✅ | ✅ | No |
 
 - The two `NEXT_PUBLIC_` values are **inlined at build time**. Changing them requires a redeploy, not just a restart.
-- Without `SENTRY_AUTH_TOKEN` the build skips source maps entirely (`next.config.ts`). Errors still report, but stack traces point at minified code.
+- Without `SENTRY_AUTH_TOKEN` the build skips source maps entirely (`next.config.ts` for `next build`, `vite.config.ts` for the Worker build). Errors still report, but stack traces point at minified code. See [Source maps](#source-maps).
+- The three `SENTRY_*` build values belong to whatever runs the build, never to the running site. On Cloudflare they are **not** Worker secrets: don't add them to `cloudflare.config.ts`.
 - If `NEXT_PUBLIC_SENTRY_ENVIRONMENT` is unset, it falls back to `NODE_ENV`, which is `production` on both sites. Set it on staging so staging noise doesn't page anyone.
 - Netlify stores values verbatim. Paste them **without quotes**.
 - Locally: leave the DSN unset (the default) and nothing is sent. To test locally, put the DSN in `.env.local` with `NEXT_PUBLIC_SENTRY_ENVIRONMENT=development`.
+
+## Source maps
+
+Both builds upload source maps during the build itself, so there is no separate upload step to forget.
+
+| | Netlify (`next build`) | Cloudflare Workers (`vite build`, ADR 0030) |
+| -- | -- | -- |
+| Configured in | `withSentryConfig` in `next.config.ts` | `@sentry/vite-plugin` in `vite.config.ts` (vinext ignores `withSentryConfig`'s build options) |
+| Runs during | every Netlify build | every `npm run build:vinext` and `npm run deploy:vinext`, and the CI deploy jobs (#799) |
+| Uploads | client and server maps | client chunks and the Worker's `rsc` and `ssr` bundles (three uploads per build) |
+| Release | the commit SHA | the commit SHA (`GITHUB_SHA` on Actions, otherwise `git rev-parse HEAD`) |
+
+On the Worker build the plugin:
+
+- **Injects the release and debug IDs into every bundle**, so the runtime reports the same release that the maps are uploaded under. Without it the Worker would report no release at all. Sentry matches frames to maps by debug ID, so paths in the Worker's stack traces don't need to line up with the uploaded file names.
+- **Never publishes client maps.** Client source maps are generated *hidden* (no `sourceMappingURL` comment), uploaded, and removed from `.cloudflare/output/v1/workers/default/assets` before `cf deploy` reads it. The Worker's own maps stay in its `bundle/` directory: that is Worker code, not static assets, so nothing serves it.
+- **Doesn't fail the build when the upload fails.** The log shows `[sentry-vite-plugin] Error: Source map upload failed`, and the client maps are kept in a temp directory named in the message (never in the build output), so they can be uploaded by hand with the command it prints. The deploy goes ahead with minified traces.
+- **Does nothing to source maps without `SENTRY_AUTH_TOKEN`**, as `next.config.ts` does. The release is still injected, and no client map is written to the output.
 
 ## Setup
 
@@ -64,6 +83,8 @@ One project serves both sites. Staging and production are told apart by the `env
 
 **Settings → Developer Settings → Organization Tokens → Create New Token** (name: `netlify-build`). Organization tokens are scoped to source-map upload and release management, which is all the build needs. Copy it once; it's shown only at creation.
 
+Create a second one named `cloudflare-build` for the Worker builds (step 5b), so either host's token can be revoked without breaking the other.
+
 ### 5. Configure Netlify (both sites)
 
 For the **production** site, then the **staging** site: **Site configuration → Environment variables → Add a variable**, using the table above.
@@ -72,6 +93,22 @@ For the **production** site, then the **staging** site: **Site configuration →
 - Everything else: all scopes.
 
 Then **Deploys → Trigger deploy → Clear cache and deploy site** on each site. The build log should show `Running next.config.js provided runAfterProductionCompile` followed by a source-map upload. In Sentry, **Settings → Projects → my-chess-tour → Source Maps** should list an artifact bundle for the release.
+
+### 5b. Configure the Cloudflare Worker builds
+
+The upload runs wherever `vite build` runs, so the token goes into the build environment, not into the Worker.
+
+- **CI deploy jobs (#799).** Add `SENTRY_AUTH_TOKEN` (the `cloudflare-build` token) as a GitHub Actions secret, and `SENTRY_ORG` and `SENTRY_PROJECT` as variables, and pass all three to the build step's `env`. The deploy job also needs the two `NEXT_PUBLIC_SENTRY_*` values for each environment, as Netlify does.
+- **A deploy by hand** (`npm run deploy:vinext`). Export the three values in the shell first. `.dev.vars` doesn't work: it only feeds the local Worker's runtime, and `vite.config.ts` reads the token when it loads.
+
+  ```bash
+  export SENTRY_AUTH_TOKEN=sntrys_... SENTRY_ORG=<org slug> SENTRY_PROJECT=<project slug>
+  npm run deploy:vinext
+  ```
+
+- **Never** declare them with `bindings.secret()` in `cloudflare.config.ts`. Nothing at runtime needs them.
+
+A build with the token logs `[sentry-vite-plugin] Info: Enabling hidden source maps` once and finishes without an upload error, and **Settings → Projects → my-chess-tour → Source Maps** lists artifact bundles for the release (the build makes one upload each for the client, `rsc` and `ssr`). Before deploying, `find .cloudflare/output/v1/workers/default/assets -name '*.map'` should print nothing.
 
 ### 6. Alerts
 
@@ -153,6 +190,17 @@ After the staging deploy from step 5:
 4. **Resolve** both test issues so they don't count as regressions later.
 
 Then repeat step 9.1 against production once, right after its first deploy with the DSN.
+
+**On a Worker deploy** (staging's `*.workers.dev` URL until #800), repeat 9.1 and 9.2 against that URL, and also check:
+
+- Both issues show original file names and line numbers (`src/app/...`, `src/services/...`), and their **Release** is the deployed commit's full SHA. A frame marked *"missing source map"* or a release that doesn't match the commit means the build didn't upload: look for `sentry-vite-plugin` errors in the build log.
+- No map is served. Take any chunk the page loads (DevTools → Network, `/_next/static/chunks/<name>.js`) and request its map:
+
+  ```bash
+  curl -sI https://<worker>/_next/static/chunks/<name>.js.map | head -1
+  ```
+
+  Expect a 404.
 
 ## Day-to-day
 
