@@ -1,0 +1,163 @@
+name: Deploy a Worker
+
+# Builds the vinext Worker for one target and deploys it with cf (#799).
+# Called by workers-deploy.yml (pushes and pull requests) and
+# release-deploy.yml (published releases). See docs/wiki/releases.md.
+#
+# The build runs before anything is uploaded, and cf switches traffic to a
+# new version only after the whole upload succeeds, so a failed run leaves
+# the previous version serving.
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: "staging, production or preview"
+        required: true
+        type: string
+      ref:
+        description: "Branch or commit to build. Empty builds the commit that triggered the run."
+        required: false
+        type: string
+        default: ""
+      preview-name:
+        description: "Name of the Worker Preview, for the preview target."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.target }}${{ inputs.preview-name && format(' {0}', inputs.preview-name) || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Each target's build-time values are variables of the GitHub environment
+    # of the same name. Previews use their own "preview" environment, filled
+    # with staging's values, because the staging environment only admits the
+    # staging branch (and release tags).
+    environment:
+      name: ${{ inputs.target }}
+      url: ${{ steps.release.outputs.url }}
+    concurrency:
+      group: worker-deploy-${{ inputs.target }}${{ inputs.preview-name && format('-{0}', inputs.preview-name) || '' }}
+      cancel-in-progress: ${{ inputs.target != 'production' }}
+    env:
+      TARGET: ${{ inputs.target }}
+      # cf mode: cloudflare.config.ts picks the Worker and its R2 bucket from
+      # it. Previews are builds of the staging Worker.
+      MODE: ${{ inputs.target == 'production' && 'production' || 'staging' }}
+      PREVIEW_NAME: ${{ inputs.preview-name }}
+      CF_SEND_TELEMETRY: "false"
+
+    steps:
+      - name: Check the target
+        run: |
+          case "$TARGET" in
+            staging|production) ;;
+            preview)
+              if [ -z "$PREVIEW_NAME" ]; then
+                echo "::error::The preview target needs a preview-name."
+                exit 1
+              fi ;;
+            *)
+              echo "::error::Unknown target '$TARGET'."
+              exit 1 ;;
+          esac
+
+      # Full history and tags: the build reads the release version from the
+      # nearest v* tag (src/lib/release-version.ts).
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # cf 1.0.0-rc.6 needs Node 24.22 or later.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "^24.22.0"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # A release event checks out staging's head, which can be newer than
+      # the event's commit, so the commit comes from git rather than
+      # GITHUB_SHA. COMMIT_REF feeds the footer's commit (as Netlify's does);
+      # SENTRY_RELEASE names the Sentry release the build injects and uploads.
+      # A build with no reachable v* tag fails here instead of shipping "dev".
+      - name: Resolve the release and URL
+        id: release
+        env:
+          WORKERS_DEV_SUBDOMAIN: ${{ vars.WORKERS_DEV_SUBDOMAIN }}
+          CONFIGURED_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+        run: |
+          if ! version=$(git describe --tags --abbrev=0 --match 'v[0-9]*'); then
+            echo "::error::No v* git tag is reachable from $(git rev-parse --short HEAD). See docs/wiki/releases.md."
+            exit 1
+          fi
+          sha=$(git rev-parse HEAD)
+          if [ "$TARGET" = preview ]; then
+            if [ -z "$WORKERS_DEV_SUBDOMAIN" ]; then
+              echo "::error::Set the WORKERS_DEV_SUBDOMAIN repository variable. See docs/wiki/releases.md."
+              exit 1
+            fi
+            url="https://${PREVIEW_NAME}-my-chess-tour-staging.${WORKERS_DEV_SUBDOMAIN}.workers.dev"
+          else
+            url="$CONFIGURED_SITE_URL"
+          fi
+          {
+            echo "APP_VERSION=$version"
+            echo "COMMIT_REF=$sha"
+            echo "SENTRY_RELEASE=$sha"
+            echo "NEXT_PUBLIC_SITE_URL=$url"
+          } >> "$GITHUB_ENV"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Building $version at $sha for $url"
+
+      - name: Build the Worker
+        env:
+          NEXT_PUBLIC_ENVIRONMENT: ${{ vars.NEXT_PUBLIC_ENVIRONMENT }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLIC_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLIC_KEY }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          NEXT_PUBLIC_SENTRY_ENVIRONMENT: ${{ vars.NEXT_PUBLIC_SENTRY_ENVIRONMENT }}
+          NEXT_PUBLIC_POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
+          NEXT_PUBLIC_POSTHOG_HOST: ${{ vars.NEXT_PUBLIC_POSTHOG_HOST }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: |
+          missing=""
+          for name in NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_ENVIRONMENT NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLIC_KEY; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing variables of the '$TARGET' environment:$missing. See docs/wiki/releases.md."
+            exit 1
+          fi
+          if [ "$TARGET" = preview ]; then
+            export CLOUDFLARE_PREVIEW_BUILD=true
+          fi
+          npx vite build --mode "$MODE"
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set. See docs/wiki/releases.md."
+            exit 1
+          fi
+          if [ "$TARGET" = preview ]; then
+            npx cf previews deploy --prebuilt --mode "$MODE" --preview-name "$PREVIEW_NAME"
+          else
+            message=$(git log -1 --format=%s)
+            npx cf deploy --prebuilt --mode "$MODE" \
+              --tag "${COMMIT_REF:0:7}" --message "${message:0:100}"
+          fi
+          echo "Deployed $APP_VERSION ($COMMIT_REF) to $NEXT_PUBLIC_SITE_URL" >> "$GITHUB_STEP_SUMMARY"
