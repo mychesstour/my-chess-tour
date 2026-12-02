@@ -296,7 +296,7 @@ describe("POST /api/v1/organizations/applications", () => {
       const res = await POST(makePostRequest());
 
       expect(hitWindow).toHaveBeenCalledWith(
-        `ratelimit:organizerApplication:user:${appIdFor(USER_ID)}`,
+        `development:ratelimit:organizerApplication:user:${appIdFor(USER_ID)}`,
         5,
         86400,
       );

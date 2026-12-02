@@ -170,6 +170,26 @@ describe("LoginForm", () => {
     expect(screen.getByRole("alert")).toBeDefined();
   });
 
+  it("links the error to the email and password fields", () => {
+    mockState.error = "Incorrect email or password.";
+    render(<LoginForm />);
+    for (const label of ["Email Address", "Password"]) {
+      const field = screen.getByLabelText(label);
+      expect(field.getAttribute("aria-invalid")).toBe("true");
+      expect(field.getAttribute("aria-describedby")).toBe("login-error");
+    }
+    expect(document.getElementById("login-error")?.textContent).toContain(
+      "Incorrect email or password.",
+    );
+  });
+
+  it("leaves the fields unmarked before a failed attempt", () => {
+    render(<LoginForm />);
+    const email = screen.getByLabelText("Email Address");
+    expect(email.getAttribute("aria-invalid")).toBe("false");
+    expect(email.getAttribute("aria-describedby")).toBeNull();
+  });
+
   it("shows error message text in error banner", () => {
     mockState.error = "Incorrect email or password.";
     mockState.attemptsRemaining = 2;

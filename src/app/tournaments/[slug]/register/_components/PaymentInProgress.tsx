@@ -58,8 +58,10 @@ export default function PaymentInProgress({
   return (
     <div className="mx-auto max-w-lg">
       <div className="card card--featured flex flex-col p-8 text-center">
-        <div className="confirm-icon">♟</div>
-        <h2 className="confirm-title">Payment in Progress</h2>
+        <div className="confirm-icon" aria-hidden="true">
+          ♟
+        </div>
+        <h1 className="confirm-title">Payment in Progress</h1>
         <p className="confirm-body">
           You have a payment in progress for this tournament. Continue with your
           existing payment link to confirm your spot.
@@ -89,9 +91,14 @@ export default function PaymentInProgress({
         <a
           href={checkoutUrl}
           className="btn-primary mt-2 rounded-md text-center"
+          aria-describedby="payment-in-progress-chip"
         >
           Continue Payment
         </a>
+        <p id="payment-in-progress-chip" className="confirm-body mt-2 text-xs">
+          This opens CHIP, our payment provider. You&apos;ll come back here once
+          you&apos;ve paid.
+        </p>
         <Link
           href={`/tournaments/${tournamentSlug}`}
           className="btn-secondary mt-4 rounded-md text-center"

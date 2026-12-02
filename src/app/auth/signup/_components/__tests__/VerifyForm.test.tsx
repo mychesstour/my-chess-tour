@@ -48,7 +48,7 @@ afterEach(cleanup);
 const VALID_CODE = "ABC123";
 
 function getCodeInput(): HTMLInputElement {
-  return screen.getByLabelText("6-digit verification code") as HTMLInputElement;
+  return screen.getByLabelText("Verification Code") as HTMLInputElement;
 }
 
 // ---------------------------------------------------------------------------
@@ -264,7 +264,7 @@ describe("VerifyForm", () => {
     render(<VerifyForm />);
     const resendLink = screen
       .getAllByText(/resend code/i)
-      .find((el) => el.tagName === "A")!;
+      .find((el) => el.tagName === "BUTTON")!;
 
     await act(async () => {
       fireEvent.click(resendLink);
@@ -353,7 +353,7 @@ describe("VerifyForm", () => {
 
     const resendLink = screen
       .getAllByText(/resend code/i)
-      .find((el) => el.tagName === "A")!;
+      .find((el) => el.tagName === "BUTTON")!;
 
     await act(async () => {
       fireEvent.click(resendLink);
@@ -366,7 +366,7 @@ describe("VerifyForm", () => {
 
     const resendLinks = screen
       .getAllByText(/resend code/i)
-      .filter((el) => el.tagName === "A");
+      .filter((el) => el.tagName === "BUTTON");
     expect(resendLinks.length).toBeGreaterThan(0);
 
     vi.useRealTimers();
@@ -389,7 +389,7 @@ describe("VerifyForm", () => {
     // Click resend — this resets the expiry timer
     const resendLink = screen
       .getAllByText(/resend code/i)
-      .find((el) => el.tagName === "A")!;
+      .find((el) => el.tagName === "BUTTON")!;
 
     await act(async () => {
       fireEvent.click(resendLink);
@@ -402,6 +402,77 @@ describe("VerifyForm", () => {
 
     expect(screen.getByText(/code has expired/i)).toBeDefined();
 
+    vi.useRealTimers();
+  });
+
+  it("says the code has six characters, not digits", () => {
+    render(<VerifyForm />);
+    expect(screen.getByText(/We sent a 6-character code to/)).toBeDefined();
+    expect(getCodeInput().getAttribute("aria-describedby")).toBe("code-expiry");
+  });
+
+  it("announces a wrong code and links it to the field", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: async () => ({
+          error: { code: "CODE_INVALID", message: "Incorrect code." },
+        }),
+      }),
+    );
+
+    render(<VerifyForm />);
+    await act(async () => {
+      fireEvent.change(getCodeInput(), { target: { value: VALID_CODE } });
+    });
+
+    expect(screen.getByRole("alert").textContent).toBe("Incorrect code.");
+    expect(getCodeInput().getAttribute("aria-invalid")).toBe("true");
+    expect(getCodeInput().getAttribute("aria-describedby")).toBe(
+      "code-error code-expiry",
+    );
+  });
+
+  it("announces when the code expires", async () => {
+    vi.useFakeTimers();
+    render(<VerifyForm />);
+
+    await act(async () => {
+      vi.advanceTimersByTime(15 * 60 * 1000 + 1000);
+    });
+
+    expect(screen.getByRole("alert").textContent).toMatch(/code has expired/i);
+    vi.useRealTimers();
+  });
+
+  it("keeps focus on the resend button through the cooldown and announces the new code", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }),
+    );
+
+    render(<VerifyForm />);
+    const resend = screen.getByRole("button", { name: "Resend code" });
+    resend.focus();
+
+    await act(async () => {
+      fireEvent.click(resend);
+    });
+
+    expect(document.activeElement).toBe(resend);
+    expect(resend.getAttribute("aria-disabled")).toBe("true");
+    expect(resend.textContent).toBe("Resend again in 15:00");
+    expect(screen.getByRole("status").textContent).toBe(
+      "We sent a new code to player@example.com.",
+    );
+
+    vi.mocked(fetch).mockClear();
+    await act(async () => {
+      fireEvent.click(resend);
+    });
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
     vi.useRealTimers();
   });
 });

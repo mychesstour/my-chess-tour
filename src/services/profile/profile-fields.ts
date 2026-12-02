@@ -8,6 +8,8 @@ import {
 } from "@/services/fide/fide";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
+import { supabaseAdmin } from "@/services/supabase/admin";
+import { internalErrorResponse } from "@/lib/http/internal-error";
 
 const VALID_GENDERS = new Set<string>(["male", "female"]);
 
@@ -243,4 +245,74 @@ export async function resolveNewFideId(
       new Date().toISOString(),
     ),
   };
+}
+
+type PlayerIdField = "fide_id" | "mcf_id";
+
+const PLAYER_ID_FIELDS: readonly PlayerIdField[] = ["fide_id", "mcf_id"];
+
+const PLAYER_ID_LABELS: Record<PlayerIdField, string> = {
+  fide_id: "FIDE ID",
+  mcf_id: "MCF ID",
+};
+
+const PLAYER_ID_INDEXES: Record<PlayerIdField, string> = {
+  fide_id: "player_profiles_fide_id_key",
+  mcf_id: "player_profiles_mcf_id_key",
+};
+
+function playerIdTakenResponse(
+  field: PlayerIdField,
+  value: number | null | undefined,
+): NextResponse {
+  const label = PLAYER_ID_LABELS[field];
+  const id = value != null ? `${label} ${value}` : `This ${label}`;
+  return NextResponse.json(
+    {
+      error: {
+        code: "PLAYER_ID_TAKEN",
+        message: `${id} is already linked to another player. If it's yours, contact ${SUPPORT_EMAIL}.`,
+      },
+    },
+    { status: 409 },
+  );
+}
+
+export async function checkPlayerIdsAvailable(
+  userId: string,
+  update: UpdateProfilePayload,
+  existing: Partial<ExistingProfileFields> | null,
+  context: string,
+): Promise<NextResponse | null> {
+  const changed = PLAYER_ID_FIELDS.filter(
+    (field) => update[field] != null && update[field] !== existing?.[field],
+  );
+  if (changed.length === 0) return null;
+
+  const { data, error } = await supabaseAdmin
+    .from("player_profiles")
+    .select("fide_id, mcf_id")
+    .neq("user_id", userId)
+    .or(changed.map((field) => `${field}.eq.${update[field]}`).join(","));
+  if (error) {
+    return internalErrorResponse(`${context}: player ID check failed`, error);
+  }
+
+  const rows = (data ?? []) as Pick<ExistingProfileFields, PlayerIdField>[];
+  const taken = changed.find((field) =>
+    rows.some((row) => row[field] === update[field]),
+  );
+  return taken ? playerIdTakenResponse(taken, update[taken]) : null;
+}
+
+export function playerIdConflictResponse(
+  error: { code?: string; message?: string; details?: string } | null,
+  update: UpdateProfilePayload,
+): NextResponse | null {
+  if (error?.code !== "23505") return null;
+  const text = `${error.message ?? ""} ${error.details ?? ""}`;
+  const field = PLAYER_ID_FIELDS.find((f) =>
+    text.includes(PLAYER_ID_INDEXES[f]),
+  );
+  return field ? playerIdTakenResponse(field, update[field]) : null;
 }

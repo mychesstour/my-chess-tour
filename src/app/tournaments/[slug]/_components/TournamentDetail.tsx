@@ -372,14 +372,14 @@ export default function TournamentDetail({
                   href={`mailto:${t.organization.email}`}
                   className="hover:text-gold-bright transition-colors"
                 >
-                  ✉ {t.organization.email}
+                  <span aria-hidden="true">✉</span> {t.organization.email}
                 </a>
                 {t.organization.phone && (
                   <a
                     href={`tel:${t.organization.phone}`}
                     className="hover:text-gold-bright transition-colors"
                   >
-                    ☎ {t.organization.phone}
+                    <span aria-hidden="true">☎</span> {t.organization.phone}
                   </a>
                 )}
                 {orgLinks.map((link, i) => (
@@ -390,7 +390,8 @@ export default function TournamentDetail({
                     rel="noopener noreferrer"
                     className="hover:text-gold-bright transition-colors"
                   >
-                    ↗ {link.label}
+                    <span aria-hidden="true">↗</span> {link.label}
+                    <span className="sr-only"> (opens in a new tab)</span>
                   </a>
                 ))}
               </div>
@@ -402,9 +403,9 @@ export default function TournamentDetail({
       {/* ── Right: sticky register card ── */}
       <aside className="md:sticky md:top-24">
         <div className="card card--featured flex flex-col gap-4 p-6">
-          <h3 className="font-cinzel text-text-primary text-lg font-semibold tracking-wider">
+          <h2 className="font-cinzel text-text-primary text-lg font-semibold tracking-wider">
             Register for this tournament
-          </h3>
+          </h2>
 
           {/* Price */}
           <div>
@@ -481,12 +482,12 @@ export default function TournamentDetail({
               Full Capacity
             </button>
           ) : !isAuthenticated ? (
-            <button
-              className="btn-primary w-full rounded-md opacity-50"
-              disabled
+            <Link
+              href={`/auth/login?redirectTo=${encodeURIComponent(`/tournaments/${t.slug}/register`)}&message=login-required`}
+              className="btn-primary block w-full rounded-md text-center"
             >
               Sign In to Register
-            </button>
+            </Link>
           ) : (
             <Link
               href={`/tournaments/${t.slug}/register`}
@@ -498,19 +499,18 @@ export default function TournamentDetail({
 
           {/* Spots */}
           <div className="font-lato text-text-secondary text-sm">
-            <p
-              aria-label={`${spotsLeft} of ${t.max_participants} spots remaining`}
-            >
+            <p>
               <span className={`font-semibold ${spotsClass}`}>{spotsLeft}</span>{" "}
               of {t.max_participants} spots remaining
             </p>
             {/* Deadline */}
             <p className="font-lato text-text-muted text-sm">
+              <span aria-hidden="true">⏰ </span>
               {closedEarly
-                ? "⏰ Registration has been closed by the organizer"
+                ? "Registration has been closed by the organizer"
                 : isRegistrationClosed
-                  ? `⏰ Registration closed ${formatInstantDate(t.registration_deadline, timeZone)}`
-                  : `⏰ Registration closes ${formatInstantDate(t.registration_deadline, timeZone)}`}
+                  ? `Registration closed ${formatInstantDate(t.registration_deadline, timeZone)}`
+                  : `Registration closes ${formatInstantDate(t.registration_deadline, timeZone)}`}
             </p>
           </div>
         </div>

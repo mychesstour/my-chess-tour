@@ -41,7 +41,7 @@ All colors are `@theme` tokens in `src/styles/globals.css`. The dark values (the
   /* ── Gold (Primary Accent) ── */
   --color-gold-bright: #c9a84c; /* Primary gold — borders, icons, key text */
   --color-gold-deep: #a07c2c; /* Gradient end, hover states */
-  --color-gold-muted: #7a6e55; /* Subtext, meta labels */
+  --color-gold-muted: #9c8e70; /* Subtext, meta labels */
   --color-gold-dim: #5a5040; /* Disabled, placeholder text */
   --color-gold-ghost: #2e2a1e; /* Subtle borders, dividers */
 
@@ -49,7 +49,7 @@ All colors are `@theme` tokens in `src/styles/globals.css`. The dark values (the
   --color-text-primary: #e8d9b4; /* Headlines */
   --color-text-body: #d4c5a0; /* Body copy */
   --color-text-secondary: #a89878; /* Supporting text */
-  --color-text-muted: #7a6e55; /* Captions, meta */
+  --color-text-muted: #9c8e70; /* Captions, meta */
   --color-text-disabled: #4a4030; /* Footer copy, de-emphasised */
 
   /* ── Semantic ── */
@@ -77,16 +77,17 @@ There are no separate link tokens: inline links use `text-gold-bright` (or `text
 
 `[data-theme="light"]` overrides the same names, so a component written against the tokens works in both themes. The main values:
 
-| Token                                      | Dark                              | Light                                                 |
-| ------------------------------------------ | --------------------------------- | ----------------------------------------------------- |
-| `--color-bg-base`                          | `#0f0f0f`                         | `#f5f1ea`                                             |
-| `--color-bg-surface`                       | `#1c1c1c`                         | `#ffffff`                                             |
-| `--color-bg-sunken`                        | `#080808`                         | `#ebe5db`                                             |
-| `--color-gold-bright`                      | `#c9a84c`                         | `#8a6e24` (darker, for contrast on light backgrounds) |
-| `--color-text-primary`                     | `#e8d9b4`                         | `#1c1810`                                             |
-| `--color-text-body`                        | `#d4c5a0`                         | `#3a3428`                                             |
-| `--color-border`                           | `#3a3020`                         | `#d8d0c0`                                             |
-| `--color-success` / `-warning` / `-danger` | `#5aaa7a` / `#c8883a` / `#e07060` | `#2d7a3e` / `#9a6820` / `#a03830`                     |
+| Token                                       | Dark                              | Light                                                 |
+| ------------------------------------------- | --------------------------------- | ----------------------------------------------------- |
+| `--color-bg-base`                           | `#0f0f0f`                         | `#f5f1ea`                                             |
+| `--color-bg-surface`                        | `#1c1c1c`                         | `#ffffff`                                             |
+| `--color-bg-sunken`                         | `#080808`                         | `#ebe5db`                                             |
+| `--color-gold-bright`                       | `#c9a84c`                         | `#7d6420` (darker, for contrast on light backgrounds) |
+| `--color-text-muted` / `--color-gold-muted` | `#9c8e70` / `#9c8e70`             | `#6e6450` / `#6e5d38`                                 |
+| `--color-text-primary`                      | `#e8d9b4`                         | `#1c1810`                                             |
+| `--color-text-body`                         | `#d4c5a0`                         | `#3a3428`                                             |
+| `--color-border`                            | `#3a3020`                         | `#d8d0c0`                                             |
+| `--color-success` / `-warning` / `-danger`  | `#5aaa7a` / `#c8883a` / `#e07060` | `#2d7a3e` / `#9a6820` / `#a03830`                     |
 
 The light theme also defines a few error-UI tokens of its own (`--color-danger-text`, `--color-error-text`, `--color-error-banner-*`). Check both themes when adding a token: one defined only under `@theme` keeps its dark value in light mode.
 
@@ -105,6 +106,8 @@ The light theme also defines a few error-UI tokens of its own (`--color-danger-t
 | Borders                     | `--color-border`                                     |
 
 **Never** place light text on `--color-bg-raised` without sufficient contrast. Always test with WCAG AA (4.5:1 for body, 3:1 for large text).
+
+Every text token from `--color-text-muted` up meets 4.5:1 on all three dark backgrounds, `--color-bg-raised` included (the lowest is `#9c8e70` on `#282828`, 4.58:1), and the light values meet it on `--color-bg-base`, `-surface` and `-raised` (#722). `--color-text-disabled` and `--color-gold-dim` don't (1.5:1 to 1.9:1), so keep them for disabled controls and decoration, never for text someone needs to read, such as a countdown or a hint.
 
 ---
 

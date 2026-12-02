@@ -16,8 +16,10 @@ export default function RegistrationPending({
   return (
     <div className="max-w-lg mx-auto">
       <div className="card card--featured p-8 flex flex-col text-center">
-        <div className="confirm-icon">♟</div>
-        <h2 className="confirm-title">Registration Submitted</h2>
+        <div className="confirm-icon" aria-hidden="true">
+          ♟
+        </div>
+        <h1 className="confirm-title">Registration Submitted</h1>
         <p className="confirm-body">
           Your spot is reserved. Your registration is pending payment
           confirmation.

@@ -33,15 +33,19 @@ afterEach(() => {
 
 describe("verifyKey", () => {
   it("returns the prefixed lowercase email", () => {
-    expect(verifyKey("user@example.com")).toBe("verify:user@example.com");
+    expect(verifyKey("user@example.com")).toBe(
+      "development:verify:user@example.com",
+    );
   });
 
   it("lowercases the email before adding the prefix", () => {
-    expect(verifyKey("User@Example.COM")).toBe("verify:user@example.com");
+    expect(verifyKey("User@Example.COM")).toBe(
+      "development:verify:user@example.com",
+    );
   });
 
   it("handles already-lowercase emails without modification", () => {
-    expect(verifyKey("test@test.com")).toBe("verify:test@test.com");
+    expect(verifyKey("test@test.com")).toBe("development:verify:test@test.com");
   });
 });
 
@@ -49,16 +53,24 @@ describe("storeVerificationCode", () => {
   it("calls redis.set with the correct key, code, and 15-minute TTL", async () => {
     await storeVerificationCode("test@example.com", "123456");
     expect(mockSet).toHaveBeenCalledOnce();
-    expect(mockSet).toHaveBeenCalledWith("verify:test@example.com", "123456", {
-      ex: 900,
-    });
+    expect(mockSet).toHaveBeenCalledWith(
+      "development:verify:test@example.com",
+      "123456",
+      {
+        ex: 900,
+      },
+    );
   });
 
   it("lowercases the email in the stored key", async () => {
     await storeVerificationCode("CAPS@EXAMPLE.COM", "789012");
-    expect(mockSet).toHaveBeenCalledWith("verify:caps@example.com", "789012", {
-      ex: 900,
-    });
+    expect(mockSet).toHaveBeenCalledWith(
+      "development:verify:caps@example.com",
+      "789012",
+      {
+        ex: 900,
+      },
+    );
   });
 });
 
@@ -67,7 +79,7 @@ describe("getVerificationCode", () => {
     mockGet.mockResolvedValue("654321");
     const result = await getVerificationCode("test@example.com");
     expect(mockGet).toHaveBeenCalledOnce();
-    expect(mockGet).toHaveBeenCalledWith("verify:test@example.com");
+    expect(mockGet).toHaveBeenCalledWith("development:verify:test@example.com");
     expect(result).toBe("654321");
   });
 
@@ -80,14 +92,14 @@ describe("getVerificationCode", () => {
   it("lowercases the email when building the lookup key", async () => {
     mockGet.mockResolvedValue("111222");
     await getVerificationCode("UPPER@CASE.COM");
-    expect(mockGet).toHaveBeenCalledWith("verify:upper@case.com");
+    expect(mockGet).toHaveBeenCalledWith("development:verify:upper@case.com");
   });
 });
 
 describe("deleteVerificationCode", () => {
   it("deletes the verify key", async () => {
     await deleteVerificationCode("Test@Example.com");
-    expect(mockDel).toHaveBeenCalledWith("verify:test@example.com");
+    expect(mockDel).toHaveBeenCalledWith("development:verify:test@example.com");
   });
 });
 

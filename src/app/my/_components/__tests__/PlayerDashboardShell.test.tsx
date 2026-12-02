@@ -22,9 +22,12 @@ function activeLinks() {
 }
 
 describe("PlayerDashboardShell", () => {
-  it("links to My Tournaments, Profile and Settings", () => {
+  it("links to My Tournaments, Profile, Dependents and Settings", () => {
     mockPathname.mockReturnValue("/my");
     render(<PlayerDashboardShell>content</PlayerDashboardShell>);
+    expect(
+      screen.getByRole("link", { name: "Dependents" }).getAttribute("href"),
+    ).toBe("/settings/dependents");
     expect(
       screen.getByRole("link", { name: "Settings" }).getAttribute("href"),
     ).toBe("/settings");
@@ -35,7 +38,9 @@ describe("PlayerDashboardShell", () => {
     ["/my", "My Tournaments"],
     ["/profile", "Profile"],
     ["/settings", "Settings"],
-    ["/settings/dependents", "Settings"],
+    ["/settings/dependents", "Dependents"],
+    ["/settings/dependents/new", "Dependents"],
+    ["/settings/other", "Settings"],
   ])("highlights the section for %s", (pathname, label) => {
     mockPathname.mockReturnValue(pathname);
     render(<PlayerDashboardShell>content</PlayerDashboardShell>);
@@ -46,5 +51,11 @@ describe("PlayerDashboardShell", () => {
     mockPathname.mockReturnValue("/settingsx");
     render(<PlayerDashboardShell>content</PlayerDashboardShell>);
     expect(activeLinks()).toEqual([]);
+  });
+
+  it("does not treat a lookalike path as Dependents", () => {
+    mockPathname.mockReturnValue("/settings/dependentsx");
+    render(<PlayerDashboardShell>content</PlayerDashboardShell>);
+    expect(activeLinks()).toEqual(["Settings"]);
   });
 });

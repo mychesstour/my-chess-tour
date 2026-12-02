@@ -65,7 +65,7 @@ export default function Footer() {
                 Facebook
               </a>
               <a
-                href="https://instagram.com/mychesstour"
+                href="https://www.instagram.com/mychesstour_official"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="footer-link flex items-center gap-2"

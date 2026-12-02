@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { TournamentDetail, Restrictions } from "../../types";
 import {
@@ -287,6 +287,9 @@ export default function RegisterForm({
   const [registration, setRegistration] = useState<PendingRegistration | null>(
     null,
   );
+  const [focusSubmit, setFocusSubmit] = useState(false);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const pendingRef = useRef<HTMLDivElement>(null);
 
   const selected = tiers.find((t) => t.type === selectedTier) ?? tiers[0];
   const breakdown = feeBreakdown[selected.type] ?? {
@@ -319,6 +322,7 @@ export default function RegisterForm({
   // Merge inline-completed fields into local profile state so eligibility and the
   // missing-field list recompute and the normal Confirm & Pay button returns.
   function handleProfileSaved(updated: Partial<PlayerProfile>) {
+    setFocusSubmit(true);
     setProfile((prev) => ({
       gender: updated.gender ?? prev?.gender ?? null,
       oku_status: prev?.oku_status ?? "none",
@@ -331,6 +335,20 @@ export default function RegisterForm({
       nationality: updated.nationality ?? prev?.nationality ?? null,
     }));
   }
+
+  useEffect(() => {
+    if (!focusSubmit || !submitRef.current) return;
+    if (submitRef.current.disabled) {
+      document.getElementById("register-fee-tier")?.focus();
+    } else {
+      submitRef.current.focus();
+    }
+    setFocusSubmit(false);
+  }, [focusSubmit, missingFields]);
+
+  useEffect(() => {
+    if (status === "success") pendingRef.current?.focus();
+  }, [status]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -381,10 +399,12 @@ export default function RegisterForm({
 
   if (status === "success" && registration) {
     return (
-      <RegistrationPending
-        registration={registration}
-        tournamentSlug={tournament.slug}
-      />
+      <div ref={pendingRef} tabIndex={-1} className="outline-none">
+        <RegistrationPending
+          registration={registration}
+          tournamentSlug={tournament.slug}
+        />
+      </div>
     );
   }
 
@@ -399,12 +419,18 @@ export default function RegisterForm({
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {/* Fee tier selector */}
         <div className="card card--featured flex flex-col gap-3 p-6">
-          <p className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase">
+          <label
+            htmlFor="register-fee-tier"
+            className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase"
+          >
             Select Entry Fee
-          </p>
+          </label>
 
           <div className="relative">
             <select
+              id="register-fee-tier"
+              aria-describedby="register-fee-tier-note"
+              aria-invalid={!!eligibilityError}
               value={selectedTier}
               onChange={(e) => setSelectedTier(e.target.value)}
               className="border-border bg-bg-raised font-lato text-text-primary focus:border-gold-bright w-full cursor-pointer appearance-none rounded-md border px-3 py-2.5 pr-8 text-sm transition-colors focus:outline-none"
@@ -427,29 +453,34 @@ export default function RegisterForm({
                 </option>
               ))}
             </select>
-            <span className="text-text-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs">
+            <span
+              className="text-text-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs"
+              aria-hidden="true"
+            >
               ▾
             </span>
           </div>
 
-          {selected.subtitle && !eligibilityError && (
-            <p className="font-lato text-text-muted text-xs">
-              {selected.subtitle}
-            </p>
-          )}
+          <div id="register-fee-tier-note" aria-live="polite">
+            {selected.subtitle && !eligibilityError && (
+              <p className="font-lato text-text-muted text-xs">
+                {selected.subtitle}
+              </p>
+            )}
 
-          {eligibilityError && (
-            <p className="font-lato text-xs text-amber-400">
-              {eligibilityError}
-            </p>
-          )}
+            {eligibilityError && (
+              <p className="font-lato text-xs text-amber-400">
+                {eligibilityError}
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Cost breakdown */}
         <div className="card flex flex-col gap-2 p-6">
-          <p className="font-cinzel text-text-muted mb-1 text-xs font-semibold tracking-widest uppercase">
+          <h2 className="font-cinzel text-text-muted mb-1 text-xs font-semibold tracking-widest uppercase">
             Summary
-          </p>
+          </h2>
           <div className="font-lato text-text-secondary flex justify-between text-sm">
             <span>Entry Fee ({toTitleCase(selected.label)})</span>
             <span>
@@ -474,7 +505,10 @@ export default function RegisterForm({
 
         {/* Error */}
         {status === "error" && errorMessage && (
-          <p className="font-lato text-center text-sm text-red-400">
+          <p
+            className="font-lato text-center text-sm text-red-400"
+            role="alert"
+          >
             {errorMessage}
           </p>
         )}
@@ -492,22 +526,47 @@ export default function RegisterForm({
             playerName={forSomeoneElse ? participant.firstName : null}
           />
         ) : (
-          <button
-            type="submit"
-            className="btn-primary w-full rounded-md"
-            disabled={
-              status === "submitting" ||
-              status === "redirecting" ||
-              !!eligibilityError
-            }
-          >
-            {status === "submitting"
-              ? "Submitting…"
-              : status === "redirecting"
-                ? "Redirecting to payment…"
-                : "Confirm & Pay"}
-          </button>
+          <>
+            {breakdown.gross_cents > 0 && (
+              <p
+                id="register-payment-note"
+                className="font-lato text-text-secondary text-center text-xs"
+              >
+                You&apos;ll pay on CHIP, our payment provider, then come back
+                here to see your registration.
+              </p>
+            )}
+            <button
+              ref={submitRef}
+              type="submit"
+              className="btn-primary w-full rounded-md"
+              aria-describedby={
+                breakdown.gross_cents > 0 ? "register-payment-note" : undefined
+              }
+              disabled={
+                status === "submitting" ||
+                status === "redirecting" ||
+                !!eligibilityError
+              }
+            >
+              {status === "submitting"
+                ? "Submitting…"
+                : status === "redirecting"
+                  ? "Redirecting to payment…"
+                  : "Confirm & Pay"}
+            </button>
+          </>
         )}
+
+        <p className="sr-only" role="status">
+          {status === "submitting"
+            ? "Submitting your registration…"
+            : status === "redirecting"
+              ? breakdown.gross_cents > 0
+                ? "Taking you to CHIP to pay…"
+                : "Confirming your registration…"
+              : ""}
+        </p>
 
         <Link
           href={`/tournaments/${tournament.slug}`}

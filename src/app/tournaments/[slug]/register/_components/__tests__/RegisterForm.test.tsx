@@ -1374,4 +1374,157 @@ describe("RegisterForm", () => {
       );
     });
   });
+
+  describe("accessibility", () => {
+    it("labels the fee select and describes it with the tier note", async () => {
+      render(
+        <RegisterForm
+          tournament={makeTournament([
+            { type: "women", amount_cents: 1800, gender: "female" },
+          ])}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+      const select = screen.getByLabelText("Select Entry Fee");
+      expect(select.tagName).toBe("SELECT");
+      expect(select.getAttribute("aria-describedby")).toBe(
+        "register-fee-tier-note",
+      );
+
+      await act(async () => {
+        fireEvent.change(select, { target: { value: "women" } });
+      });
+
+      const note = document.getElementById("register-fee-tier-note")!;
+      expect(note.getAttribute("aria-live")).toBe("polite");
+      expect(note.textContent).toBe("This fee is for female players only.");
+      expect(select.getAttribute("aria-invalid")).toBe("true");
+    });
+
+    it("explains the CHIP redirect before a paid checkout", () => {
+      render(
+        <RegisterForm
+          tournament={makeTournament()}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+      const button = screen.getByRole("button", { name: "Confirm & Pay" });
+      expect(button.getAttribute("aria-describedby")).toBe(
+        "register-payment-note",
+      );
+      expect(
+        document.getElementById("register-payment-note")?.textContent,
+      ).toMatch(/pay on CHIP, our payment provider/);
+    });
+
+    it("doesn't mention CHIP for a free entry", () => {
+      render(
+        <RegisterForm
+          tournament={{
+            ...makeTournament(),
+            entry_fees: { standard: { amount_cents: 0 } },
+          }}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+      expect(document.getElementById("register-payment-note")).toBeNull();
+      expect(
+        screen
+          .getByRole("button", { name: "Confirm & Pay" })
+          .getAttribute("aria-describedby"),
+      ).toBeNull();
+    });
+
+    it("announces the redirect to CHIP", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          data: { checkout_url: "#chip-checkout" },
+        }),
+      });
+      render(
+        <RegisterForm
+          tournament={makeTournament()}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Confirm & Pay" }));
+      });
+
+      expect(screen.getByRole("status").textContent).toBe(
+        "Taking you to CHIP to pay…",
+      );
+    });
+
+    it("announces a checkout failure", async () => {
+      mockFetch.mockResolvedValueOnce(makeErrorFetch("Tournament is full."));
+      render(
+        <RegisterForm
+          tournament={makeTournament()}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Confirm & Pay" }));
+      });
+
+      expect(screen.getByRole("alert").textContent).toBe("Tournament is full.");
+    });
+
+    it("moves focus to Confirm & Pay once the missing details are saved", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ success: true }),
+      });
+      render(
+        <RegisterForm
+          tournament={{ ...makeTournament(), is_fide_rated: true }}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+
+      await act(async () => {
+        fireEvent.change(screen.getByLabelText("FIDE ID"), {
+          target: { value: "5834567" },
+        });
+      });
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole("button", { name: "Save & Continue" }),
+        );
+      });
+
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Confirm & Pay" }),
+      );
+    });
+
+    it("moves focus to the pending registration when checkout returns one", async () => {
+      mockFetch.mockResolvedValueOnce(makeSuccessFetch());
+      render(
+        <RegisterForm
+          tournament={makeTournament()}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Confirm & Pay" }));
+      });
+
+      expect(document.activeElement?.textContent).toContain(
+        "Registration Submitted",
+      );
+    });
+  });
 });

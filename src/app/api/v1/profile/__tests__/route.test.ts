@@ -4,6 +4,8 @@ import type { FidePlayer } from "@/services/fide/fide";
 
 const {
   mockUpsert,
+  mockNeq,
+  mockOr,
   mockMaybeSingle,
   mockSingle,
   mockFrom,
@@ -11,16 +13,20 @@ const {
   mockFetchFidePlayer,
 } = vi.hoisted(() => {
   const mockUpsert = vi.fn();
+  const mockOr = vi.fn();
+  const mockNeq = vi.fn(() => ({ or: mockOr }));
   const mockMaybeSingle = vi.fn();
   const mockSingle = vi.fn();
   const eq = vi.fn(() => ({
     maybeSingle: mockMaybeSingle,
     single: mockSingle,
   }));
-  const select = vi.fn(() => ({ eq }));
+  const select = vi.fn(() => ({ eq, neq: mockNeq }));
   const mockFrom = vi.fn(() => ({ select, upsert: mockUpsert }));
   return {
     mockUpsert,
+    mockNeq,
+    mockOr,
     mockMaybeSingle,
     mockSingle,
     mockFrom,
@@ -83,6 +89,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
       error: null,
     });
     mockUpsert.mockResolvedValue({ error: null });
+    mockOr.mockResolvedValue({ data: [], error: null });
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -167,7 +174,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     const res = await PATCH(makeReq({ nationality: "Malaysia" }));
 
     expect(hitWindow).toHaveBeenCalledWith(
-      `ratelimit:profileSave:user:${appIdFor(USER)}`,
+      `development:ratelimit:profileSave:user:${appIdFor(USER)}`,
       30,
       600,
     );
@@ -179,7 +186,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
   it("counts only new FIDE IDs against the lookup limit", async () => {
     await PATCH(makeReq({ nationality: "Malaysia" }));
     expect(hitWindow).not.toHaveBeenCalledWith(
-      expect.stringContaining("ratelimit:fideLookup:"),
+      expect.stringContaining("development:ratelimit:fideLookup:"),
       expect.anything(),
       expect.anything(),
     );
@@ -191,7 +198,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     const res = await PATCH(makeReq({ fide_id: 1503014 }));
 
     expect(hitWindow).toHaveBeenCalledWith(
-      `ratelimit:fideLookup:user:${appIdFor(USER)}`,
+      `development:ratelimit:fideLookup:user:${appIdFor(USER)}`,
       10,
       3600,
     );
@@ -270,5 +277,100 @@ describe("PATCH /api/v1/profile — under-18 date of birth", () => {
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain("db down");
     expect(mockUpsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", () => {
+  const UNIQUE_VIOLATION = {
+    code: "23505",
+    message:
+      'duplicate key value violates unique constraint "player_profiles_mcf_id_key"',
+    details: "Key (mcf_id)=(4242) already exists.",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetClaims.mockResolvedValue({
+      data: { claims: { sub: USER } },
+      error: null,
+    });
+    mockMaybeSingle.mockResolvedValue({ data: null, error: null });
+    mockSingle.mockResolvedValue({
+      data: { first_name: "Magnus", last_name: "Carlsen" },
+      error: null,
+    });
+    mockUpsert.mockResolvedValue({ error: null });
+    mockOr.mockResolvedValue({ data: [], error: null });
+    mockFetchFidePlayer.mockResolvedValue(CARLSEN);
+  });
+
+  it("looks for the new IDs on every other profile", async () => {
+    const res = await PATCH(makeReq({ fide_id: 1503014, mcf_id: 4242 }));
+    expect(res.status).toBe(200);
+    expect(mockNeq).toHaveBeenCalledWith("user_id", appIdFor(USER));
+    expect(mockOr).toHaveBeenCalledWith("fide_id.eq.1503014,mcf_id.eq.4242");
+  });
+
+  it("409s a FIDE ID another player holds before calling FIDE, saving nothing", async () => {
+    mockOr.mockResolvedValue({
+      data: [{ fide_id: 1503014, mcf_id: null }],
+      error: null,
+    });
+    const res = await PATCH(makeReq({ fide_id: 1503014 }));
+    expect(res.status).toBe(409);
+    const { error } = await res.json();
+    expect(error.code).toBe("PLAYER_ID_TAKEN");
+    expect(error.message).toContain("FIDE ID 1503014");
+    expect(error.message).toContain("already linked to another player");
+    expect(mockFetchFidePlayer).not.toHaveBeenCalled();
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("409s an MCF ID another player holds, saving nothing", async () => {
+    mockOr.mockResolvedValue({
+      data: [{ fide_id: null, mcf_id: 4242 }],
+      error: null,
+    });
+    const res = await PATCH(makeReq({ mcf_id: 4242, gender: "male" }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.message).toContain("MCF ID 4242");
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("doesn't look up IDs that aren't changing", async () => {
+    mockMaybeSingle.mockResolvedValue({
+      data: { fide_id: 1503014, mcf_id: 4242 },
+      error: null,
+    });
+    const res = await PATCH(
+      makeReq({ fide_id: 1503014, mcf_id: 4242, gender: "male" }),
+    );
+    expect(res.status).toBe(200);
+    expect(mockOr).not.toHaveBeenCalled();
+  });
+
+  it("500s when the ID check fails, saving nothing", async () => {
+    mockOr.mockResolvedValue({ data: null, error: { message: "db down" } });
+    const res = await PATCH(makeReq({ mcf_id: 4242 }));
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(await res.json())).not.toContain("db down");
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("409s when the unique index catches an ID taken since the check", async () => {
+    mockUpsert.mockResolvedValue({ error: UNIQUE_VIOLATION });
+    const res = await PATCH(makeReq({ mcf_id: 4242 }));
+    expect(res.status).toBe(409);
+    const { error } = await res.json();
+    expect(error.code).toBe("PLAYER_ID_TAKEN");
+    expect(error.message).toContain("MCF ID 4242");
+  });
+
+  it("still 500s on any other save error", async () => {
+    mockUpsert.mockResolvedValue({
+      error: { code: "23505", message: "player_profiles_pkey" },
+    });
+    const res = await PATCH(makeReq({ mcf_id: 4242 }));
+    expect(res.status).toBe(500);
   });
 });

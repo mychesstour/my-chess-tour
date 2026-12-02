@@ -1,3 +1,4 @@
+import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
 import type { StartingRankPlayer } from "../types";
 
 interface Props {
@@ -155,14 +156,16 @@ function EmptyState() {
 function GenderIcon({ gender }: { gender: "male" | "female" | null }) {
   if (gender === "male")
     return (
-      <span className="text-blue-cue" aria-label="Male">
-        ♂
+      <span className="inline-flex align-middle" title="Male">
+        <MaleIcon />
+        <span className="sr-only">Male</span>
       </span>
     );
   if (gender === "female")
     return (
-      <span className="text-purception" aria-label="Female">
-        ♀
+      <span className="inline-flex align-middle" title="Female">
+        <FemaleIcon />
+        <span className="sr-only">Female</span>
       </span>
     );
   return <span className="text-text-disabled">—</span>;

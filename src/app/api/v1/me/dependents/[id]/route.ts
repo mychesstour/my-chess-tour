@@ -8,6 +8,8 @@ import {
   isUnderAdultAge,
 } from "@/lib/auth/adult-age";
 import {
+  checkPlayerIdsAvailable,
+  playerIdConflictResponse,
   resolveNewFideId,
   validateProfileFields,
 } from "@/services/profile/profile-fields";
@@ -125,6 +127,14 @@ async function handlePatch(
     );
   }
 
+  const idTaken = await checkPlayerIdsAvailable(
+    dependent.id,
+    update,
+    dependent,
+    "PATCH /api/v1/me/dependents/[id]",
+  );
+  if (idTaken) return idTaken;
+
   let fideFields = {};
   if (update.fide_id != null && update.fide_id !== dependent.fide_id) {
     const fide = await resolveNewFideId(
@@ -145,9 +155,12 @@ async function handlePatch(
         { onConflict: "user_id" },
       );
     if (error) {
-      return internalErrorResponse(
-        "PATCH /api/v1/me/dependents/[id]: profile update failed",
-        error,
+      return (
+        playerIdConflictResponse(error, update) ??
+        internalErrorResponse(
+          "PATCH /api/v1/me/dependents/[id]: profile update failed",
+          error,
+        )
       );
     }
   }

@@ -237,7 +237,7 @@ describe("POST /api/v1/auth/signup/create-account", () => {
     const json = await res.json();
 
     expect(mockHitWindow).toHaveBeenCalledWith(
-      "ratelimit:signup:ip:203.0.113.7",
+      "development:ratelimit:signup:ip:203.0.113.7",
       30,
       600,
     );

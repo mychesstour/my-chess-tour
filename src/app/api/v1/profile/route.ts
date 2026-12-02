@@ -4,6 +4,8 @@ import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { NextRequest, NextResponse } from "next/server";
 import {
   PROFILE_FIELDS_SELECT,
+  checkPlayerIdsAvailable,
+  playerIdConflictResponse,
   resolveNewFideId,
   validateProfileFields,
   type ExistingProfileFields,
@@ -198,6 +200,14 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  const idTaken = await checkPlayerIdsAvailable(
+    claims.id,
+    update,
+    existing,
+    "PATCH /api/v1/profile",
+  );
+  if (idTaken) return idTaken;
+
   let fideFields = {};
   if (update.fide_id != null && update.fide_id !== existing?.fide_id) {
     const fide = await resolveNewFideId(
@@ -226,9 +236,9 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
       );
 
     if (error) {
-      return internalErrorResponse(
-        "PATCH /api/v1/profile: error",
-        error,
+      return (
+        playerIdConflictResponse(error, update) ??
+        internalErrorResponse("PATCH /api/v1/profile: error", error)
       );
     }
   }

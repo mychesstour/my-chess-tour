@@ -100,7 +100,7 @@ describe("POST /api/v1/profile/oku", () => {
     );
 
     expect(hitWindow).toHaveBeenCalledWith(
-      `ratelimit:okuDocument:user:${APP_USER}`,
+      `development:ratelimit:okuDocument:user:${APP_USER}`,
       5,
       86400,
     );

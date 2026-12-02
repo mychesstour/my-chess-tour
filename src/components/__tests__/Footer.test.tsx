@@ -74,7 +74,9 @@ describe("Footer", () => {
 
   it("renders the Instagram social link", () => {
     const html = renderToStaticMarkup(<Footer />);
-    expect(html).toContain("instagram.com/mychesstour");
+    expect(html).toContain(
+      'href="https://www.instagram.com/mychesstour_official"',
+    );
     expect(html).toContain("Instagram");
   });
 
