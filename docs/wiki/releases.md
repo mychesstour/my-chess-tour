@@ -137,7 +137,7 @@ The app is moving from Netlify to Cloudflare Workers (#795, ADR 0030). Until the
 | -- | -- | -- | -- |
 | Staging | `my-chess-tour-staging` | every push to `staging`, and every published release (built from `staging`'s head) | `workers-deploy.yml`, `release-deploy.yml` |
 | Production | `my-chess-tour-production` | every push to `master` | `workers-deploy.yml` |
-| PR previews | a Worker Preview `pr-<number>` of the staging Worker | every push to a pull request against `master` from a branch of this repository; deleted when the PR closes | `workers-deploy.yml` |
+| PR previews | a Worker Preview `pr-<number>` of the staging Worker | every push to a pull request against `staging` from a branch of this repository; deleted when the PR closes | `workers-deploy.yml` |
 
 All three call `.github/workflows/worker-deploy.yml`, which builds with `vite build --mode <mode>` and then deploys that build with `cf deploy --prebuilt` (`cf previews deploy` for a preview).
 
