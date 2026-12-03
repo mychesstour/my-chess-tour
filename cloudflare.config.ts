@@ -6,27 +6,40 @@ const targets = {
     worker: "staging",
     bucket: "staging-response-store-cache-bodies",
     previewBucket: "preview-response-store-cache-bodies",
+    vars: {
+      CHIP_SEND_API_URL: "https://staging-api.chip-in.asia/api",
+      AUDIT_LOG_PRUNE: "",
+    },
   },
   production: {
     worker: "production",
     bucket: "production-response-store-cache-bodies",
     previewBucket: null,
+    vars: {
+      CHIP_SEND_API_URL: "https://api.chip-in.asia/api",
+      AUDIT_LOG_PRUNE: "",
+    },
   },
 } as const;
 
 function resolveTarget(mode: string | undefined, isPreview: boolean) {
   const target = mode === "production" ? targets.production : targets.staging;
-  if (!isPreview) return { worker: target.worker, bucket: target.bucket };
+  if (!isPreview)
+    return { worker: target.worker, bucket: target.bucket, vars: target.vars };
   if (!target.previewBucket) {
     throw new Error(
       "Worker Previews run on the staging Worker with staging secrets. Build and deploy them with --mode staging.",
     );
   }
-  return { worker: target.worker, bucket: target.previewBucket };
+  return {
+    worker: target.worker,
+    bucket: target.previewBucket,
+    vars: target.vars,
+  };
 }
 
 export default defineConfig(async ({ mode, isPreview }) => {
-  const { worker, bucket } = resolveTarget(mode, isPreview);
+  const { worker, bucket, vars } = resolveTarget(mode, isPreview);
   const cache = await createWorkersResponseStoreSelfContainedConfig({
     worker,
     bucket,
@@ -53,7 +66,6 @@ export default defineConfig(async ({ mode, isPreview }) => {
         CHIP_API_KEY: bindings.secret(),
         CHIP_BRAND_ID: bindings.secret(),
         CHIP_WEBHOOK_PUBLIC_KEY: bindings.secret(),
-        CHIP_SEND_API_URL: bindings.secret(),
         CHIP_SEND_API_KEY: bindings.secret(),
         CHIP_SEND_API_SECRET: bindings.secret(),
         CHIP_SEND_WEBHOOK_PUBLIC_KEY: bindings.secret(),
@@ -62,9 +74,10 @@ export default defineConfig(async ({ mode, isPreview }) => {
         UPSTASH_REDIS_REST_URL: bindings.secret(),
         UPSTASH_REDIS_REST_TOKEN: bindings.secret(),
         CRON_SECRET: bindings.secret(),
-        AUDIT_LOG_PRUNE: bindings.secret(),
         GITHUB_TOKEN: bindings.secret(),
         GITHUB_WEBHOOK_SECRET: bindings.secret(),
+        CHIP_SEND_API_URL: bindings.text(vars.CHIP_SEND_API_URL),
+        AUDIT_LOG_PRUNE: bindings.text(vars.AUDIT_LOG_PRUNE),
       },
     }),
   };

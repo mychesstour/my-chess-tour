@@ -80,7 +80,9 @@ returns the counts. To turn deletion on:
 1. Let the workflow run for a few days and read the per-table `eligible`
    counts in its log. Check that they're plausible: no financial table should
    appear, and registrations should only be abandoned checkouts.
-2. Set `AUDIT_LOG_PRUNE=delete` in the Netlify environment and redeploy.
+2. Set the target's `AUDIT_LOG_PRUNE` to `"delete"` in `cloudflare.config.ts` and
+   merge; the deploy applies it. (While a site is still on Netlify: set it in
+   the Netlify environment and redeploy.)
 3. Check the next run's log. `deleted` should match the previous day's
    `eligible`, and later runs should delete only what aged past retention since.
 
