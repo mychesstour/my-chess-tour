@@ -29,6 +29,10 @@ Netlify clones shallow and without tags, and a cached clone can hold stale ones.
 
 **Override.** Setting `APP_VERSION` in the site's environment skips git entirely and uses that value. It is for an emergency deploy when git can't be reached. Remove it afterwards, or every later build will show the same version.
 
+### On GitHub Actions (Cloudflare Workers)
+
+The Worker deploy job ([below](#deploying-the-cloudflare-workers)) checks out the full history with tags (`fetch-depth: 0`) and runs the same `git describe` itself before building. It passes the result in as `APP_VERSION`, and the checked-out commit as `COMMIT_REF` (the footer's commit) and `SENTRY_RELEASE`. If no tag is reachable, the step fails with `No v* git tag is reachable`, nothing is uploaded, and the Worker keeps serving the previous version, as on Netlify.
+
 ### Locally
 
 `npm run dev` and `npm run build` use whatever tags your clone has and never fetch. Run `git fetch --tags` if the footer shows an old version. A clone with no tags at all shows `dev`.
@@ -115,6 +119,8 @@ A release event runs the workflow file in the tagged commit, so this works for a
 
 Without the secret, the workflow fails with an error naming it, and staging has to be redeployed by hand.
 
+The same workflow also deploys the **staging Worker** from `staging`'s head, through its `worker` job ([below](#deploying-the-cloudflare-workers)). Until the switch-over (#800) both run on every release; #800 removes the Netlify job and the hook. Run by hand, the workflow only deploys the Worker when you pick the `staging` branch: a called workflow keeps the ref it was started from, and the `staging` environment refuses `master`. To redeploy only the Worker, use **Deploy Workers** ([below](#redeploying-by-hand)).
+
 ### Promoting to production
 
 Production builds `master`, and shows the nearest tag reachable from `master`. Bring the release in with a **merge** of `staging` into `master`, not a squash or a rebase: those create new commits that the tag doesn't point at, and production would keep showing an older release.
@@ -122,3 +128,61 @@ Production builds `master`, and shows the nearest tag reachable from `master`. B
 The tag must already exist when production builds. If it was created afterwards, redeploy production too.
 
 **Migrate production's database first** if the release adds files to `supabase/migrations`: run `supabase db push --include-all --dry-run` and then without `--dry-run` against production, before merging. Staging is migrated automatically; production isn't. See [database-migrations.md](database-migrations.md#production).
+
+## Deploying the Cloudflare Workers
+
+The app is moving from Netlify to Cloudflare Workers (#795, ADR 0030). Until the switch-over (#800), Netlify stays the live host for `www.` and `staging.mychesstour.com`, and GitHub Actions deploys the Workers beside it, to their `*.workers.dev` URLs (#799).
+
+| Target | Worker | Deploys | Workflow |
+| -- | -- | -- | -- |
+| Staging | `my-chess-tour-staging` | every push to `staging`, and every published release (built from `staging`'s head) | `workers-deploy.yml`, `release-deploy.yml` |
+| Production | `my-chess-tour-production` | every push to `master` | `workers-deploy.yml` |
+| PR previews | a Worker Preview `pr-<number>` of the staging Worker | every push to a pull request against `master` from a branch of this repository; deleted when the PR closes | `workers-deploy.yml` |
+
+All three call `.github/workflows/worker-deploy.yml`, which builds with `vite build --mode <mode>` and then deploys that build with `cf deploy --prebuilt` (`cf previews deploy` for a preview).
+
+- **One config, two Workers.** `cloudflare.config.ts` picks the Worker and its Response Store bucket from cf's mode: `production` → production, anything else → staging. They never share a cache. A preview build uses the staging Worker with its own bucket (`my-chess-tour-preview-response-store-cache-bodies`), and a preview of production is refused.
+- **Previews never touch production.** They run with the staging Worker's Previews secrets (staging's Supabase project and CHIP sandbox keys) and get their own Durable Object namespace. Their `workers.dev` URL sends `X-Robots-Tag: noindex`, as Netlify's deploy previews do (#653). Forks and Dependabot get no preview: their runs can't read the Cloudflare token.
+- **Build-time values.** `NEXT_PUBLIC_*` values are inlined by the build, so each target reads them from the GitHub environment of the same name (`staging`, `production`, `preview`). A preview's `NEXT_PUBLIC_SITE_URL` is computed from its URL instead. A missing required value fails the build with an error naming it.
+- **A failed run changes nothing.** The build finishes before anything is uploaded, and cf only moves traffic to a new version after the whole upload succeeds, so the previous version keeps serving, as with a failed Netlify build. The run's summary and the environment link on the commit or PR show the deployed URL.
+- **Concurrency.** A newer push cancels a staging or preview deploy still in progress. Production deploys queue instead.
+- **Version.** See [On GitHub Actions](#on-github-actions-cloudflare-workers).
+
+### Redeploying by hand
+
+- **From Actions:** **Deploy Workers** → **Run workflow**, pick the branch (`staging` for staging, `master` for production) and the matching target. GitHub only offers this once the workflow is on `master`.
+- **Re-run** a failed deploy job from its run page. It rebuilds the same commit.
+- **From a machine** (the first deploy of a Worker, or when Actions is down). Node 24.22 or later, logged in with `npx cf auth login`:
+
+  ```bash
+  npm run deploy:vinext                           # staging: vinext-cloudflare deploy --env staging
+  npx vinext-cloudflare deploy --env production   # production
+  ```
+
+  vinext loads `.env.<mode>` for the `NEXT_PUBLIC_*` values, but `.env.local` takes priority over it, so move `.env.local` aside before a production build. Export `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` first if the build should upload source maps.
+
+### Setting it up, once
+
+**Cloudflare**
+
+1. **API token.** My Profile → API Tokens → Create Token, custom: *Account → Workers Scripts → Edit* and *Account → Workers R2 Storage → Edit*, for this account only. Save it as the repository secret `CLOUDFLARE_API_TOKEN`. `CLOUDFLARE_ACCOUNT_ID` isn't needed: `cloudflare.config.ts` sets `accountId`.
+2. **workers.dev subdomain.** Workers & Pages → Account details → Subdomain. Save the part before `.workers.dev` as the repository variable `WORKERS_DEV_SUBDOMAIN`. Previews build their URL from it.
+3. **Production Worker.** A Worker's first deploy fails until every `bindings.secret()` in `cloudflare.config.ts` has a value, and Actions doesn't upload secrets. So deploy production once by hand, with production's values for all 15 secrets in a JSON file (JSON, not `.env`: cf expands `$VAR` in `.env` files). Delete the file afterwards:
+
+   ```bash
+   npx vite build --mode production
+   npx cf deploy --prebuilt --mode production --secrets-file prod-secrets.json
+   ```
+
+   The first deploy creates the production R2 bucket (`my-chess-tour-production-response-store-cache-bodies`) and the cache Durable Object. Later secret changes go through `npx cf workers secrets update`, or the dashboard.
+4. **Preview secrets.** Worker → `my-chess-tour-staging` → Settings → Variables and secrets → **Previews Base** → import from production (that is, staging's values), then re-enter each secret: imports don't copy secret values. Changes to the base only reach previews created afterwards. Create the preview bucket `my-chess-tour-preview-response-store-cache-bodies` under R2 if the first preview reports it missing.
+
+**GitHub** (Settings → Environments, and Settings → Secrets and variables → Actions)
+
+5. **Environments.** `staging` already exists (it holds the migration secret). Add **Deployment branches and tags → tag `v*`** to it, because a release event runs on its tag, and without the rule the release's Worker deploy is refused. Create `production` (branch `master` only) and `preview` (no restriction: pull request runs use `refs/pull/...`).
+6. **Variables of each environment:** `NEXT_PUBLIC_SITE_URL` (staging and production only; the Worker's `workers.dev` URL until #800 moves the domains), `NEXT_PUBLIC_ENVIRONMENT` (`staging` for staging and preview, `production`), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLIC_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`. `preview` gets staging's values. Paste them without quotes.
+7. **Repository secrets and variables for source maps** ([error-monitoring.md](error-monitoring.md)): secret `SENTRY_AUTH_TOKEN`, variables `SENTRY_ORG` and `SENTRY_PROJECT`. Without the token, builds still deploy, with minified stack traces.
+8. **Supabase redirect URLs.** Add each Worker's URL, and `https://*-my-chess-tour-staging.<subdomain>.workers.dev/**` to the staging project, so sign-in links work there.
+9. **Turn the targets on** with the repository variable `WORKERS_DEPLOY_TARGETS`, a comma-separated list such as `staging,preview`. A target that isn't listed is skipped, so the jobs stay quiet until their secrets exist, and a target can be paused by removing it.
+
+A pull request workflow runs the workflow files from the PR's branch, so anyone who can push a branch to this repository could edit them to read `CLOUDFLARE_API_TOKEN`. That's the same trust as pushing to `staging`. Keep the token limited to Workers and R2 on this account.

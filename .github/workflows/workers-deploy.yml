@@ -1,0 +1,106 @@
+name: Deploy Workers
+
+# Deploys the Cloudflare Workers alongside Netlify until the switch-over
+# (#799, #800): staging on every push to staging, production on every push
+# to master, and a Worker Preview for each pull request against master.
+# Release-triggered staging deploys live in release-deploy.yml.
+#
+# Each target only runs once it is listed in the WORKERS_DEPLOY_TARGETS
+# repository variable (for example "staging,preview"), so a target can be
+# turned on after its secrets and variables are in place, and paused
+# without editing this file. See docs/wiki/releases.md.
+on:
+  push:
+    branches: ["staging", "master"]
+  pull_request:
+    branches: ["master"]
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Worker to redeploy from the selected branch"
+        required: true
+        type: choice
+        options: ["staging", "production"]
+
+permissions:
+  contents: read
+
+jobs:
+  staging:
+    if: >-
+      contains(vars.WORKERS_DEPLOY_TARGETS, 'staging') &&
+      ((github.event_name == 'push' && github.ref_name == 'staging') ||
+       (github.event_name == 'workflow_dispatch' && inputs.target == 'staging'))
+    uses: ./.github/workflows/worker-deploy.yml
+    with:
+      target: staging
+    secrets: inherit
+
+  production:
+    if: >-
+      contains(vars.WORKERS_DEPLOY_TARGETS, 'production') &&
+      ((github.event_name == 'push' && github.ref_name == 'master') ||
+       (github.event_name == 'workflow_dispatch' && inputs.target == 'production'))
+    uses: ./.github/workflows/worker-deploy.yml
+    with:
+      target: production
+    secrets: inherit
+
+  # Only for branches of this repository. A fork's pull request gets no
+  # secrets, and Dependabot's get only Dependabot secrets, so neither could
+  # deploy. The preview builds the PR's head commit, not GitHub's merge ref.
+  preview:
+    if: >-
+      contains(vars.WORKERS_DEPLOY_TARGETS, 'preview') &&
+      github.event_name == 'pull_request' &&
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    uses: ./.github/workflows/worker-deploy.yml
+    with:
+      target: preview
+      ref: ${{ github.event.pull_request.head.sha }}
+      preview-name: pr-${{ github.event.pull_request.number }}
+    secrets: inherit
+
+  delete-preview:
+    name: Delete the Worker Preview
+    if: >-
+      contains(vars.WORKERS_DEPLOY_TARGETS, 'preview') &&
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: preview
+    concurrency:
+      group: worker-deploy-preview-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      CF_SEND_TELEMETRY: "false"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "^24.22.0"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # A preview that never deployed (or was already removed) isn't an
+      # error worth a red check on a closed PR.
+      - name: Delete the preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
+        run: |
+          npx cf previews delete "$PREVIEW_NAME" --worker my-chess-tour-staging --mode staging --force ||
+            echo "::warning::Could not delete the Worker Preview $PREVIEW_NAME. Delete it from the dashboard if it still exists."

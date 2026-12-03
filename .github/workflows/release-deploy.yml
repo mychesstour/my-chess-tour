@@ -28,3 +28,25 @@ jobs:
           curl --fail-with-body --silent --show-error --retry 3 \
             --request POST --data '{}' \
             --url "$BUILD_HOOK" --url-query "trigger_title=$TITLE"
+
+  # The staging Worker, deployed beside Netlify until the switch-over (#799).
+  # #800 removes the Netlify job above. Like the build hook, it builds
+  # staging's head, never the tag itself, so a release tagged on an older
+  # commit can't roll staging back. Release events run on the tag, so the
+  # staging environment must admit v* tags (docs/wiki/releases.md).
+  # A reusable workflow keeps the caller's ref, whatever it checks out, so a
+  # manual run from master would be refused by the staging environment. It
+  # only deploys the Worker when run from staging; Deploy Workers covers the
+  # rest.
+  worker:
+    name: Deploy the staging Worker
+    if: >-
+      contains(vars.WORKERS_DEPLOY_TARGETS, 'staging') &&
+      (github.event_name == 'release' || github.ref_name == 'staging')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/worker-deploy.yml
+    with:
+      target: staging
+      ref: staging
+    secrets: inherit
