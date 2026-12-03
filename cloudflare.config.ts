@@ -62,6 +62,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
         UPSTASH_REDIS_REST_URL: bindings.secret(),
         UPSTASH_REDIS_REST_TOKEN: bindings.secret(),
         CRON_SECRET: bindings.secret(),
+        AUDIT_LOG_PRUNE: bindings.secret(),
         GITHUB_TOKEN: bindings.secret(),
         GITHUB_WEBHOOK_SECRET: bindings.secret(),
       },
