@@ -17,7 +17,7 @@ export default defineConfig({
     }),
     sentryVitePlugin({
       sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
-      silent: !process.env.CI,
+      silent: !process.env.SENTRY_AUTH_TOKEN,
       telemetry: false,
     }),
   ],
