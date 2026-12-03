@@ -8,7 +8,7 @@ const targets = {
     previewBucket: "my-chess-tour-preview-response-store-cache-bodies",
   },
   production: {
-    worker: "my-chess-tour-production",
+    worker: "production",
     bucket: "my-chess-tour-production-response-store-cache-bodies",
     previewBucket: null,
   },
