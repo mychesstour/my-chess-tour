@@ -4,12 +4,12 @@ import { createWorkersResponseStoreSelfContainedConfig } from "@vinext/cloudflar
 const targets = {
   staging: {
     worker: "staging",
-    bucket: "my-chess-tour-staging-response-store-cache-bodies",
-    previewBucket: "my-chess-tour-preview-response-store-cache-bodies",
+    bucket: "staging-response-store-cache-bodies",
+    previewBucket: "preview-response-store-cache-bodies",
   },
   production: {
     worker: "production",
-    bucket: "my-chess-tour-production-response-store-cache-bodies",
+    bucket: "production-response-store-cache-bodies",
     previewBucket: null,
   },
 } as const;

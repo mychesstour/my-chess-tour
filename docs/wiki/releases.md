@@ -141,7 +141,7 @@ The app is moving from Netlify to Cloudflare Workers (#795, ADR 0030). Until the
 
 All three call `.github/workflows/worker-deploy.yml`, which builds with `vite build --mode <mode>` and then deploys that build with `cf deploy --prebuilt` (`cf previews deploy` for a preview).
 
-- **One config, two Workers.** `cloudflare.config.ts` picks the Worker and its Response Store bucket from cf's mode: `production` → production, anything else → staging. They never share a cache. A preview build uses the staging Worker with its own bucket (`my-chess-tour-preview-response-store-cache-bodies`), and a preview of production is refused.
+- **One config, two Workers.** `cloudflare.config.ts` picks the Worker and its Response Store bucket from cf's mode: `production` → production, anything else → staging. They never share a cache. A preview build uses the staging Worker with its own bucket (`preview-response-store-cache-bodies`), and a preview of production is refused.
 - **Previews never touch production.** They run with the staging Worker's Previews secrets (staging's Supabase project and CHIP sandbox keys) and get their own Durable Object namespace. Their `workers.dev` URL sends `X-Robots-Tag: noindex`, as Netlify's deploy previews do (#653). Forks and Dependabot get no preview: their runs can't read the Cloudflare token.
 - **Build-time values.** `NEXT_PUBLIC_*` values are inlined by the build, so each target reads them from the GitHub environment of the same name (`staging`, `production`, `preview`). A preview's `NEXT_PUBLIC_SITE_URL` is computed from its URL instead. A missing required value fails the build with an error naming it.
 - **A failed run changes nothing.** The build finishes before anything is uploaded, and cf only moves traffic to a new version after the whole upload succeeds, so the previous version keeps serving, as with a failed Netlify build. The run's summary and the environment link on the commit or PR show the deployed URL.
@@ -174,8 +174,8 @@ All three call `.github/workflows/worker-deploy.yml`, which builds with `vite bu
    npx cf deploy --prebuilt --mode production --secrets-file prod-secrets.json
    ```
 
-   The first deploy creates the production R2 bucket (`my-chess-tour-production-response-store-cache-bodies`) and the cache Durable Object. Later secret changes go through `npx cf workers secrets update`, or the dashboard.
-4. **Preview secrets.** Worker → `staging` → Settings → Variables and secrets → **Previews Base** → import from production (that is, staging's values), then re-enter each secret: imports don't copy secret values. Changes to the base only reach previews created afterwards. Create the preview bucket `my-chess-tour-preview-response-store-cache-bodies` under R2 if the first preview reports it missing.
+   The first deploy creates the production R2 bucket (`production-response-store-cache-bodies`) and the cache Durable Object. Later secret changes go through `npx cf workers secrets update`, or the dashboard.
+4. **Preview secrets.** Worker → `staging` → Settings → Variables and secrets → **Previews Base** → import from production (that is, staging's values), then re-enter each secret: imports don't copy secret values. Changes to the base only reach previews created afterwards. Create the preview bucket `preview-response-store-cache-bodies` under R2 if the first preview reports it missing.
 
 **GitHub** (Settings → Environments, and Settings → Secrets and variables → Actions)
 
