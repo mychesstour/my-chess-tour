@@ -119,7 +119,7 @@ A release event runs the workflow file in the tagged commit, so this works for a
 
 Without the secret, the workflow fails with an error naming it, and staging has to be redeployed by hand.
 
-The same workflow also deploys the **staging Worker** from `staging`'s head, through its `worker` job ([below](#deploying-the-cloudflare-workers)). Until the switch-over (#800) both run on every release; #800 removes the Netlify job and the hook.
+The same workflow also deploys the **staging Worker** from `staging`'s head, through its `worker` job ([below](#deploying-the-cloudflare-workers)). Until the switch-over (#800) both run on every release; #800 removes the Netlify job and the hook. Run by hand, the workflow only deploys the Worker when you pick the `staging` branch: a called workflow keeps the ref it was started from, and the `staging` environment refuses `master`. To redeploy only the Worker, use **Deploy Workers** ([below](#redeploying-by-hand)).
 
 ### Promoting to production
 
