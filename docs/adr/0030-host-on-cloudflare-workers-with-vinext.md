@@ -76,9 +76,10 @@ Checked on a local `vite preview` (workerd) build against staging's services:
   vinext's peer range needs it. Tests, ESLint, knip and `next build` still
   pass.
 - Turbopack and webpack config don't carry over to vinext. vinext ignores
-  `withSentryConfig`'s webpack options, so **Sentry source maps won't upload**:
-  production stack traces will be minified until `@sentry/vite-plugin` or
-  `sentry-cli sourcemaps upload` is added to the deploy.
+  `withSentryConfig`'s webpack options, so Sentry source maps don't upload
+  through it. `@sentry/vite-plugin` in `vite.config.ts` uploads them during
+  `vite build` instead, and injects the release (#798). See
+  `docs/wiki/error-monitoring.md#source-maps`.
 - Inside an `after()` callback, `cookies()` throws on vinext, while Next.js
   allows it in route handlers. No task we schedule today reads cookies: they
   all use the admin Supabase client. A new after-response task must not depend
