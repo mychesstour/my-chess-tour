@@ -2,7 +2,7 @@ name: Deploy Workers
 
 # Deploys the Cloudflare Workers alongside Netlify until the switch-over
 # (#799, #800): staging on every push to staging, production on every push
-# to master, and a Worker Preview for each pull request against master.
+# to master, and a Worker Preview for each pull request against staging.
 # Release-triggered staging deploys live in release-deploy.yml.
 #
 # Each target only runs once it is listed in the WORKERS_DEPLOY_TARGETS
@@ -13,7 +13,7 @@ on:
   push:
     branches: ["staging", "master"]
   pull_request:
-    branches: ["master"]
+    branches: ["staging"]
     types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
     inputs:
