@@ -102,5 +102,5 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
         run: |
-          npx cf previews delete "$PREVIEW_NAME" --worker my-chess-tour-staging --mode staging --force ||
+          npx cf previews delete "$PREVIEW_NAME" --worker staging --mode staging --force ||
             echo "::warning::Could not delete the Worker Preview $PREVIEW_NAME. Delete it from the dashboard if it still exists."

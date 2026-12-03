@@ -135,7 +135,7 @@ The app is moving from Netlify to Cloudflare Workers (#795, ADR 0030). Until the
 
 | Target | Worker | Deploys | Workflow |
 | -- | -- | -- | -- |
-| Staging | `my-chess-tour-staging` | every push to `staging`, and every published release (built from `staging`'s head) | `workers-deploy.yml`, `release-deploy.yml` |
+| Staging | `staging` | every push to `staging`, and every published release (built from `staging`'s head) | `workers-deploy.yml`, `release-deploy.yml` |
 | Production | `my-chess-tour-production` | every push to `master` | `workers-deploy.yml` |
 | PR previews | a Worker Preview `pr-<number>` of the staging Worker | every push to a pull request against `staging` from a branch of this repository; deleted when the PR closes | `workers-deploy.yml` |
 
@@ -175,14 +175,14 @@ All three call `.github/workflows/worker-deploy.yml`, which builds with `vite bu
    ```
 
    The first deploy creates the production R2 bucket (`my-chess-tour-production-response-store-cache-bodies`) and the cache Durable Object. Later secret changes go through `npx cf workers secrets update`, or the dashboard.
-4. **Preview secrets.** Worker → `my-chess-tour-staging` → Settings → Variables and secrets → **Previews Base** → import from production (that is, staging's values), then re-enter each secret: imports don't copy secret values. Changes to the base only reach previews created afterwards. Create the preview bucket `my-chess-tour-preview-response-store-cache-bodies` under R2 if the first preview reports it missing.
+4. **Preview secrets.** Worker → `staging` → Settings → Variables and secrets → **Previews Base** → import from production (that is, staging's values), then re-enter each secret: imports don't copy secret values. Changes to the base only reach previews created afterwards. Create the preview bucket `my-chess-tour-preview-response-store-cache-bodies` under R2 if the first preview reports it missing.
 
 **GitHub** (Settings → Environments, and Settings → Secrets and variables → Actions)
 
 5. **Environments.** `staging` already exists (it holds the migration secret). Add **Deployment branches and tags → tag `v*`** to it, because a release event runs on its tag, and without the rule the release's Worker deploy is refused. Create `production` (branch `master` only) and `preview` (no restriction: pull request runs use `refs/pull/...`).
 6. **Variables of each environment:** `NEXT_PUBLIC_SITE_URL` (staging and production only; the Worker's `workers.dev` URL until #800 moves the domains), `NEXT_PUBLIC_ENVIRONMENT` (`staging` for staging and preview, `production`), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLIC_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`. `preview` gets staging's values. Paste them without quotes.
 7. **Repository secrets and variables for source maps** ([error-monitoring.md](error-monitoring.md)): secret `SENTRY_AUTH_TOKEN`, variables `SENTRY_ORG` and `SENTRY_PROJECT`. Without the token, builds still deploy, with minified stack traces.
-8. **Supabase redirect URLs.** Add each Worker's URL, and `https://*-my-chess-tour-staging.<subdomain>.workers.dev/**` to the staging project, so sign-in links work there.
+8. **Supabase redirect URLs.** Add each Worker's URL, and `https://*-staging.<subdomain>.workers.dev/**` to the staging project, so sign-in links work there.
 9. **Turn the targets on** with the repository variable `WORKERS_DEPLOY_TARGETS`, a comma-separated list such as `staging,preview`. A target that isn't listed is skipped, so the jobs stay quiet until their secrets exist, and a target can be paused by removing it.
 
 A pull request workflow runs the workflow files from the PR's branch, so anyone who can push a branch to this repository could edit them to read `CLOUDFLARE_API_TOKEN`. That's the same trust as pushing to `staging`. Keep the token limited to Workers and R2 on this account.

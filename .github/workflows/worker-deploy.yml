@@ -106,7 +106,7 @@ jobs:
               echo "::error::Set the WORKERS_DEV_SUBDOMAIN repository variable. See docs/wiki/releases.md."
               exit 1
             fi
-            url="https://${PREVIEW_NAME}-my-chess-tour-staging.${WORKERS_DEV_SUBDOMAIN}.workers.dev"
+            url="https://${PREVIEW_NAME}-staging.${WORKERS_DEV_SUBDOMAIN}.workers.dev"
           else
             url="$CONFIGURED_SITE_URL"
           fi
