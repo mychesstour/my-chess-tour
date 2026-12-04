@@ -101,14 +101,15 @@ GitHub sends a `ping` when the webhook is created; its Recent Deliveries tab sho
 3. **Publish** the release.
 4. **Wait for the staging redeploy.** The deploy from step 1 was built before the tag existed, so until staging is rebuilt the footer still shows the previous release plus the commit, and the new release stays hidden. Publishing the release starts that rebuild on its own ([below](#redeploying-staging-on-release)); it shows in Netlify's deploy list as "Release v…".
 5. On `staging.mychesstour.com`, check that the footer shows the new tag, that `/changelogs` lists it with your notes, and that the "What's new" dialog appears (set `mct:lastSeenVersion` to the previous version first).
+6. To ship it to production, edit the release and untick **Set as a pre-release** ([Promoting to production](#promoting-to-production)).
 
 To fix the notes later, edit the release on GitHub. Both sites pick up the change through the webhook, without a deploy.
 
 ### Redeploying staging on release
 
-Netlify only builds on branch pushes and pull requests; it can't build when a tag is created. So the **Redeploy staging on release** workflow (`.github/workflows/release-deploy.yml`, #689) runs when a release is published, pre-releases included, and POSTs to a Netlify build hook that builds `staging`'s head. If `staging` has moved past the tag, the footer shows the tag plus the newer commit, as for any build between releases.
+Netlify only builds on branch pushes and pull requests; it can't build when a tag is created. So the **Deploy on release** workflow (`.github/workflows/release-deploy.yml`, #689) runs when a release is published, pre-releases included, and POSTs to a Netlify build hook that builds `staging`'s head. If `staging` has moved past the tag, the footer shows the tag plus the newer commit, as for any build between releases.
 
-A release event runs the workflow file in the tagged commit, so this works for any release tagged on `staging` once the workflow is there. To redeploy by hand, use Netlify → staging site → Deploys → **Trigger deploy → Deploy site**, or run the workflow from the Actions tab (GitHub only offers that once the workflow is on `master`, the default branch).
+A release event runs the workflow file in the tagged commit, so this works for any release tagged on `staging` once the workflow is there. To redeploy by hand, use Netlify → staging site → Deploys → **Trigger deploy → Deploy site**, or run the workflow from the Actions tab with **Use workflow from** set to `staging`.
 
 **Never use "Publish deploy" on an existing deploy to pick up a new tag.** It serves that deploy's old build, whose version was fixed when it was built, so the footer keeps the previous release. It also locks auto-publishing, so later builds finish but never go live until you click **Unlock to start auto publishing** on the Deploys page.
 
@@ -119,15 +120,20 @@ A release event runs the workflow file in the tagged commit, so this works for a
 
 Without the secret, the workflow fails with an error naming it, and staging has to be redeployed by hand.
 
-The same workflow also deploys the **staging Worker** from `staging`'s head, through its `worker` job ([below](#deploying-the-cloudflare-workers)). Until the switch-over (#800) both run on every release; #800 removes the Netlify job and the hook. Run by hand, the workflow only deploys the Worker when you pick the `staging` branch: a called workflow keeps the ref it was started from, and the `staging` environment refuses `master`. To redeploy only the Worker, use **Deploy Workers** ([below](#redeploying-by-hand)).
+The same workflow also deploys the **staging Worker** from `staging`'s head, through its `worker` job ([below](#deploying-the-cloudflare-workers)). Until the switch-over (#800) both run on every release; #800 removes the Netlify job and the hook. Run by hand, the workflow only deploys the staging Worker when you pick the `staging` branch: a called workflow keeps the ref it was started from, and the `staging` environment refuses other branches. To redeploy only the Worker, use **Deploy Workers** ([below](#redeploying-by-hand)).
 
 ### Promoting to production
 
-Production builds `master`, and shows the nearest tag reachable from `master`. Bring the release in with a **merge** of `staging` into `master`, not a squash or a rebase: those create new commits that the tag doesn't point at, and production would keep showing an older release.
+Production runs tagged releases only (#821). A **full release** deploys its tag to the production Worker; a pre-release never does. So test a release on staging as a pre-release, then promote it by editing the release and unticking **Set as a pre-release** (or publish a full release straight away). Either fires GitHub's `released` event, and the **Deploy on release** workflow then:
 
-The tag must already exist when production builds. If it was created afterwards, redeploy production too.
+1. **Migrates production's database** (`migrate-production` job): `supabase db push --include-all` with the tag's `supabase/migrations`, as staging's workflow does ([database-migrations.md](database-migrations.md#production)).
+2. **Deploys the tag** to the production Worker (`production` job), built from the tag itself rather than a branch head, so the footer shows exactly that release and `/changelogs` lists it straight away.
 
-**Migrate production's database first** if the release adds files to `supabase/migrations`: run `supabase db push --include-all --dry-run` and then without `--dry-run` against production, before merging. Staging is migrated automatically; production isn't. See [database-migrations.md](database-migrations.md#production).
+If the migration fails, the deploy is skipped and production keeps the previous release. Fix the migration in a new release; the failed file was never recorded, so it may still be edited.
+
+**Rolling back or redeploying.** Actions → **Deploy on release** → **Run workflow**, with **Use workflow from** set to the release's tag (under **Tags**). It deploys that tag to production and skips the migration, so the schema stays at the newest release's, which is fine as long as migrations only add things ([Ordering against the deploy](database-migrations.md#ordering-against-the-deploy)). Only tags cut after #821 can be picked: older ones don't have the production job.
+
+**`master` is a record.** After promoting, merge `staging` into `master` with a **merge** (not a squash or a rebase), so `master` keeps the released history. Merging deploys nothing. Until #800 takes `www` off Netlify, don't merge: Netlify builds `master` for `www` and would put the full app there.
 
 ## Deploying the Cloudflare Workers
 
@@ -136,7 +142,7 @@ The app is moving from Netlify to Cloudflare Workers (#795, ADR 0030). Until the
 | Target | Worker | Deploys | Workflow |
 | -- | -- | -- | -- |
 | Staging | `staging` | every push to `staging`, and every published release (built from `staging`'s head) | `workers-deploy.yml`, `release-deploy.yml` |
-| Production | `production` | every push to `master` | `workers-deploy.yml` |
+| Production | `production` | every full release, after migrating production's database (built from the release's tag) | `release-deploy.yml` |
 | PR previews | a Worker Preview `pr-<number>` of the staging Worker | every push to a pull request against `staging` from a branch of this repository; deleted when the PR closes | `workers-deploy.yml` |
 
 All three call `.github/workflows/worker-deploy.yml`, which builds with `vite build --mode <mode>` and then deploys that build with `cf deploy --prebuilt` (`cf previews deploy` for a preview).
@@ -166,11 +172,11 @@ The root layout leaves out the footer, the bug report button, the "What's new" d
 
 The form writes the `waitlist` table with the service role. No client role can read or write that table (`supabase/tests/waitlist.sql`). Its six roles mirror `src/lib/waitlist-roles.ts`.
 
-**To launch**, set production's `PRE_LAUNCH` to `""` in `cloudflare.config.ts` and merge. Production's database must have the app's migrations first: the pre-launch page only needs the `waitlist` table.
+**To launch**, set production's `PRE_LAUNCH` to `""` in `cloudflare.config.ts`, merge, and cut a full release. The release migrates production's database before deploying, so the app's schema is in place when the app goes live.
 
 ### Redeploying by hand
 
-- **From Actions:** **Deploy Workers** → **Run workflow**, pick the branch (`staging` for staging, `master` for production) and the matching target. GitHub only offers this once the workflow is on `master`.
+- **From Actions:** staging: **Deploy Workers** → **Run workflow** from `staging`. Production: **Deploy on release** → **Run workflow** from a release tag ([Rolling back or redeploying](#promoting-to-production)).
 - **Re-run** a failed deploy job from its run page. It rebuilds the same commit.
 - **From a machine** (the first deploy of a Worker, or when Actions is down). Node 24.22 or later, logged in with `npx cf auth login`:
 
@@ -199,8 +205,9 @@ The form writes the `waitlist` table with the service role. No client role can r
 
 **GitHub** (Settings → Environments, and Settings → Secrets and variables → Actions)
 
-5. **Environments.** `staging` already exists (it holds the migration secret). Add **Deployment branches and tags → tag `v*`** to it, because a release event runs on its tag, and without the rule the release's Worker deploy is refused. Create `production` (branch `master` only) and `preview` (no restriction: pull request runs use `refs/pull/...`).
+5. **Environments.** `staging` already exists (it holds the migration secret). Add **Deployment branches and tags → tag `v*`** to it, because a release event runs on its tag, and without the rule the release's Worker deploy is refused. Create `production` (branch `master` and tag `v*`: a full release deploys from its tag, and `master` only for the temporary `production-worker-deploy.yml` there) and `preview` (no restriction: pull request runs use `refs/pull/...`).
 6. **Variables of each environment:** `NEXT_PUBLIC_SITE_URL` (staging and production only; the Worker's `workers.dev` URL until #800 moves the domains), `NEXT_PUBLIC_ENVIRONMENT` (`staging` for staging and preview, `production`), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLIC_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`. `preview` gets staging's values. Paste them without quotes.
+   Add the secret `PRODUCTION_DATABASE_URL` to `production`, for the release's migrations ([database-migrations.md](database-migrations.md#setup-admin-once)).
 7. **Repository secrets and variables for source maps** ([error-monitoring.md](error-monitoring.md)): secret `SENTRY_AUTH_TOKEN`, variables `SENTRY_ORG` and `SENTRY_PROJECT`. Without the token, builds still deploy, with minified stack traces.
 8. **Supabase redirect URLs.** Add each Worker's URL, and `https://*-staging.<subdomain>.workers.dev/**` to the staging project, so sign-in links work there.
 9. **Turn the targets on** with the repository variable `WORKERS_DEPLOY_TARGETS`, a comma-separated list such as `staging,preview`. A target that isn't listed is skipped, so the jobs stay quiet until their secrets exist, and a target can be paused by removing it.

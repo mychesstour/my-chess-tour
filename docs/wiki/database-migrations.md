@@ -1,6 +1,6 @@
 # Database migrations
 
-How schema changes reach staging and production (#631). The Supabase CLI applies every migration a database hasn't run yet: staging automatically on merge, production by hand. Databases are migrated forward, not rebuilt; the one exception was #696, which flattened the history and reset both databases ([Resetting a database](#resetting-a-database)).
+How schema changes reach staging and production (#631). The Supabase CLI applies every migration a database hasn't run yet: staging automatically on merge, production automatically when a full release is published (#821). Databases are migrated forward, not rebuilt; the one exception was #696, which flattened the history and reset both databases ([Resetting a database](#resetting-a-database)).
 
 ## Layout
 
@@ -36,6 +36,8 @@ The migration workflow and the Netlify staging deploy start from the same push a
 - Adding a column, table, function or policy: one migration.
 - Removing or renaming something the deployed app uses: add the new thing in one PR, then drop the old one in a later PR once the app no longer uses it.
 
+Production runs the migration first and deploys only if it succeeded ([Production](#production)), but the previous release keeps serving while the migration runs, and a rollback redeploys an older release on the newer schema. The same rule holds there.
+
 ## The workflow
 
 **Staging database migrations** (`.github/workflows/staging-migrations.yml`) runs `supabase db push --include-all` against staging, applying every migration it hasn't run yet:
@@ -58,7 +60,9 @@ Each migration commits or rolls back on its own. If the second of three fails, t
 
    Don't add it as a repository secret: every workflow run on any branch could read that.
 
-The workflow uses that database URL and no Supabase access token, which would reach every project on the account. The CLI version is pinned in the workflow; bump it deliberately.
+3. For **production**, repeat step 1 in the production project and add the string as the secret `PRODUCTION_DATABASE_URL` of the `production` environment, which admits `master` and tag `v*` ([releases.md](releases.md#setting-it-up-once)).
+
+The workflows use that database URL and no Supabase access token, which would reach every project on the account. The CLI version is pinned in the workflows; bump it deliberately.
 
 ## Tests
 
@@ -87,14 +91,47 @@ npx supabase@2.122.1 db stop --no-backup
 
 ## Production
 
-Production is migrated by hand, from the repo root on a machine with Node, **before** merging `staging` into `master`:
+The `migrate-production` job of **Deploy on release** (`.github/workflows/release-deploy.yml`) runs `supabase db push --include-all` against production with the migrations in the release's tag, whenever a full release is published or a pre-release is promoted to one. The production Worker deploy waits for it and is skipped if it fails ([releases.md](releases.md#promoting-to-production)). Pre-releases and rollbacks never migrate production.
+
+To check what a release will apply, before promoting it:
 
 ```sh
 export DB_URL='<production session pooler string>'
 npx supabase@2.122.1 migration list --db-url "$DB_URL"
 npx supabase@2.122.1 db push --db-url "$DB_URL" --include-all --dry-run
-npx supabase@2.122.1 db push --db-url "$DB_URL" --include-all
 ```
+
+To migrate by hand (Actions is down, or the job must be bypassed), run the same `db push` without `--dry-run`, from a checkout of the release's tag.
+
+### First push (once)
+
+Until its first push, production's database holds only the coming-soon site's `waitlist` table and `waitlist_user_type` enum, created outside the CLI, with no migration history. `001_tables.sql` creates both, so `db push` fails on them. Move them aside, push, then copy the sign-ups back:
+
+1. **Take `www` off Netlify first** (#800). The Netlify site writes the table with the public key, which the pushed schema refuses (`20261204090000_waitlist_pre_launch.sql`), and step 2 removes the table from under it. The production Worker's form is down from step 2 until step 3 finishes, so run the three steps together.
+2. In the production SQL editor, move the table and enum into a schema the API doesn't expose:
+
+   ```sql
+   CREATE SCHEMA waitlist_import;
+   ALTER TABLE public.waitlist SET SCHEMA waitlist_import;
+   ALTER TYPE public.waitlist_user_type SET SCHEMA waitlist_import;
+   ```
+
+3. Push by hand from the repo root, as above (`--dry-run` first, then without). It applies every migration from `001`.
+4. Copy the sign-ups into the new table, check the counts match, and drop the old copy:
+
+   ```sql
+   INSERT INTO public.waitlist (id, email, user_type, created_at)
+   SELECT id, email, user_type::text::public.waitlist_user_type, created_at
+   FROM waitlist_import.waitlist
+   ON CONFLICT (email) DO NOTHING;
+
+   SELECT (SELECT count(*) FROM waitlist_import.waitlist) AS old,
+          (SELECT count(*) FROM public.waitlist) AS new;
+
+   DROP SCHEMA waitlist_import CASCADE;
+   ```
+
+The first full release afterwards then finds nothing to apply, or only what's newer.
 
 ## Resetting a database
 
@@ -107,4 +144,4 @@ Staging:
 3. Run the **Staging database migrations** workflow from the Actions tab, or `db push` by hand as in [Production](#production).
 4. Run `supabase/staging/seed.sql`, then `apply_qa_readonly_role.sql` with `COMMIT` ([staging-db-access.md](staging-db-access.md)) so `qa_readonly` can read the new tables. It's idempotent, and the testers' logins survive the reset: roles live outside `public`.
 
-Production is reset the same way, before merging `staging` into `master`, but without the seed, and only after exporting anything that must survive: `drop_all.sql` deletes every table and every auth account (the waitlist included). It lives in `supabase/staging/` because it's never part of a normal deploy.
+Production is reset the same way, before promoting the release that rewrites the history, but without the seed, and only after exporting anything that must survive: `drop_all.sql` deletes every table and every auth account (the waitlist included). It lives in `supabase/staging/` because it's never part of a normal deploy.

@@ -2,7 +2,8 @@ name: Deploy a Worker
 
 # Builds the vinext Worker for one target and deploys it with cf (#799).
 # Called by workers-deploy.yml (pushes and pull requests) and
-# release-deploy.yml (published releases). See docs/wiki/releases.md.
+# release-deploy.yml (releases, and every production deploy). See
+# docs/wiki/releases.md.
 #
 # The build runs before anything is uploaded, and cf switches traffic to a
 # new version only after the whole upload succeeds, so a failed run leaves
