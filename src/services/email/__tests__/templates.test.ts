@@ -44,6 +44,11 @@ describe("email templates", () => {
       expect(html).not.toContain("mychessstour");
     });
 
+    it("gives the support address in the footer", () => {
+      const footer = html.slice(html.indexOf("<!-- Footer -->"));
+      expect(footer).toContain(`href="mailto:${SUPPORT_EMAIL}"`);
+    });
+
     it("names only the shared support address", () => {
       const addresses = html.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) ?? [];
       for (const address of addresses) {
