@@ -13,7 +13,7 @@ The app calls these while serving requests.
 | **Netlify** (Functions) | Hosts the Next.js app: server rendering, route handlers, `src/proxy.ts` | `us-east-2` (Ohio, US) | `us-east-2` (Ohio, US) | none in code; sites `staging-mychesstour`, `mychesstour` |
 | **Supabase** | Postgres, Auth, Storage (including the private `oku-documents` bucket) | `ap-southeast-1` (Singapore), project `mychesstour-staging` | `ap-southeast-2` (Sydney, Australia), project `mychesstour` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLIC_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL` |
 | **Upstash Redis** | Signup verification codes (15-minute expiry), rate limits | `ap-southeast-1` (Singapore), database `stirred-crane-91044` | **unconfirmed**: database `obliging-ghost-75666` belongs to an Upstash account the team account can't see | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` |
-| **Resend** | Every email the app sends, including the auth emails (links come from `auth.admin.generateLink` and go out through Resend, not Supabase's mailer) | `ap-northeast-1` (Tokyo, Japan), domain `mychesstour.com` | Same domain and region | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` |
+| **Cloudflare Email Service** | Every email the app sends, including the auth emails (links come from `auth.admin.generateLink` and go out through Email Sending's REST API, not Supabase's mailer). See [Email sending](#email-sending) | **unconfirmed**: Cloudflare doesn't say where outbound email is processed. Domain `mychesstour.com` | Same domain and account | `CLOUDFLARE_EMAIL_ACCOUNT_ID`, `CLOUDFLARE_EMAIL_API_TOKEN`, `EMAIL_FROM_ADDRESS` |
 | **CHIP Collect** | Registration and sponsor payments, plus the payment webhook | `gate.chip-in.asia` (shared host, sandbox keys) | `gate.chip-in.asia` | `CHIP_API_KEY`, `CHIP_BRAND_ID`, `CHIP_WEBHOOK_PUBLIC_KEY` |
 | **CHIP Send** | Payouts, refunds and prize transfers, plus the payout webhook | `staging-api.chip-in.asia` | `api.chip-in.asia` | `CHIP_SEND_API_URL`, `CHIP_SEND_API_KEY`, `CHIP_SEND_API_SECRET`, `CHIP_SEND_WEBHOOK_PUBLIC_KEY` |
 | **Sentry** | Error monitoring | US region (`us.sentry.io`) | US region | `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` |
@@ -71,9 +71,29 @@ Netlify DNS stores the five site records as type `NETLIFY`, which only Netlify u
 
 - **Keep the records that point at Netlify DNS only** (grey cloud) until #800. Netlify issues and renews the Let's Encrypt certificates for these hosts itself and has to see the requests directly. Proxying them through Cloudflare puts a second CDN in front of Netlify's and can stop renewals.
 - **Don't edit records while the nameservers are changing.** The `.com` registry caches the NS delegation for two days, and that can't be lowered, so for up to two days some resolvers ask NS1 and some ask Cloudflare. Both must give the same answers.
-- **Keep one SPF record per name.** A second `v=spf1` TXT on the same name makes SPF fail for every sender. When #243 adds Cloudflare Email Service, add its `include:` to the existing record on that name.
+- **Keep one SPF record per name.** A second `v=spf1` TXT on the same name makes SPF fail for every sender. Cloudflare Email Sending puts its SPF on `cf-bounce`, a name of its own, so the apex record stays Zoho's alone.
 - **No CAA records.** If you add one, it must allow `letsencrypt.org` while Netlify serves any host, or certificate renewals fail.
-- **Mail records go in exactly as exported.** Mail breaks without warning: an MX or DKIM mistake doesn't show on the site. Check mail delivery and a Resend email's headers after every change to them.
+- **Mail records go in exactly as exported.** Mail breaks without warning: an MX or DKIM mistake doesn't show on the site. Check mail delivery and a sent email's headers (SPF, DKIM and DMARC all `pass`) after every change to them.
+
+## Email sending
+
+The app sends through Cloudflare Email Service's REST API ([ADR 0031](../adr/0031-send-email-through-cloudflare-email-service.md)) from `noreply@mychesstour.com`, shown as "MY Chess Tour". Email Sending is part of Workers Paid: 3,000 emails a month are included, then $0.35 per 1,000. New accounts start on a conservative daily quota that Cloudflare raises as the sending reputation builds; ask for a higher limit ("Need a higher limit?" on Cloudflare's [Email Service limits](https://developers.cloudflare.com/email-service/platform/limits/) page) if launch traffic needs it sooner. Read on **2026-12-04** from Cloudflare's documentation.
+
+**Set up once per account:**
+
+1. Compute → Email Service → Email Sending → **Onboard Domain** → `mychesstour.com`. It adds the records below and locks them, so they can only be changed by removing the domain from Email Sending.
+2. Create an API token with the account permission **Email Sending: Edit** and nothing else. Set it as `CLOUDFLARE_EMAIL_API_TOKEN` on the staging Worker, its Previews Base and the production Worker ([releases.md](./releases.md)), and in `.env.local` to send from a laptop. `CLOUDFLARE_EMAIL_ACCOUNT_ID` and `EMAIL_FROM_ADDRESS` are plain values in `cloudflare.config.ts`.
+
+| Name | Type | Value | For |
+| -- | -- | -- | -- |
+| `cf-bounce` | MX | `route1.mx.cloudflare.net`, `route2.mx.cloudflare.net`, `route3.mx.cloudflare.net` | Bounces (return-path domain) |
+| `cf-bounce` | TXT | `v=spf1 include:_spf.mx.cloudflare.net ~all` | Email Sending SPF |
+| `cf-bounce._domainkey` | TXT | `v=DKIM1; h=sha256; k=rsa; p=…` (Email Sending → Settings) | Email Sending DKIM |
+
+- **DMARC stays ours.** Onboarding adds a `p=reject` record only when the domain has none. `_dmarc` already has `p=quarantine` with reports to `dmarc@mychesstour.com`, which covers Zoho as well, so keep exactly that one record.
+- **Resend comes out last.** Keep the `send` MX and TXT and `resend._domainkey` until production has sent through Cloudflare for a few days. Then delete them, the Resend domain and API keys, and the `RESEND_API_KEY` and `RESEND_FROM_EMAIL` secrets left on the Workers.
+- **Supabase Auth's custom SMTP (#299)** can use Cloudflare too: `smtp.mx.cloudflare.net`, port 465 (implicit TLS), username `api_token`, password a token with **Email Sending: Edit**. Give Supabase its own token, so either can be revoked alone.
+- **Delivery after acceptance isn't reported to the app.** A later bounce or a spam complaint shows only in Email Sending's logs in the dashboard.
 
 ## Where personal data is stored
 
@@ -81,16 +101,15 @@ Users are mostly in Malaysia, but none of their data is stored there:
 
 - **Australia:** the production database and file storage (profiles, registrations, payments, OKU documents, bank details).
 - **Singapore:** staging data and the staging Redis. The production Redis is unconfirmed.
-- **Japan:** email content and recipient addresses (Resend).
+- **Unconfirmed:** email content and recipient addresses pass through Cloudflare Email Service, which doesn't say where it processes them. Resend (Japan) keeps its delivery logs until the account is deleted.
 - **United States:** request processing (Netlify Functions), error events (Sentry), analytics events (PostHog).
 
-The privacy policy currently lists only the US transfers (Sentry and PostHog). Section 7 still needs the Supabase, Netlify, Resend and Upstash entries. That's the open item in [error-monitoring.md](./error-monitoring.md).
+The privacy policy currently lists only the US transfers (Sentry and PostHog). Section 7 still needs the Supabase, Cloudflare and Upstash entries. That's the open item in [error-monitoring.md](./error-monitoring.md).
 
 ## Known mismatches
 
 - **Production database and app servers are on opposite sides of the Pacific.** The functions run in Ohio and the database is in Sydney, so every query from a server-rendered page or route handler pays a US–Australia round trip, often several per request. The two would ideally share a region. Decide whether to move the Netlify functions region (Site configuration → Functions; check whether the plan allows it) or the database. Moving the database means creating a new Supabase project and migrating to it.
 - **Staging and production are in different Supabase regions** (Singapore and Sydney), so latency measured on staging won't match production.
-- **The Resend region (Tokyo) matches neither database.** This matters less, because the email is sent once from the function and isn't on the page's critical path.
 
 ## How to re-check
 
@@ -99,7 +118,7 @@ The privacy policy currently lists only the US transfers (Sentry and PostHog). S
 | Netlify | `netlify api listSites` → `functions_region`, or Site configuration → Functions |
 | Supabase | Project settings → General → Region, or the Supabase MCP `list_projects` |
 | Upstash | Console → database → Details → Region |
-| Resend | Domains → domain → Region |
+| Cloudflare Email Service | Compute → Email Service → Email Sending → `mychesstour.com` → Settings shows the DNS records and their status. No region is shown |
 | Sentry | Organization settings → Data storage location (`us.sentry.io` means US) |
 | PostHog | Project settings, or `api_host` in `project-get` (`us.i.posthog.com` means US Cloud) |
 | DNS records | Cloudflare → `mychesstour.com` → DNS → Records. Before #797: `netlify api getDnsZones` |
