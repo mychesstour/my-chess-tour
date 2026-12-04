@@ -1,0 +1,32 @@
+name: Deploy the production Worker
+
+# Deploys the production Cloudflare Worker on demand while master still holds
+# the coming-soon site that Netlify serves on www (#800). It builds the app from
+# the chosen ref (staging by default) with staging's reusable worker-deploy.yml,
+# so the build and deploy steps live in one place. Until #800 moves www, the
+# Worker is only reachable on production.<subdomain>.workers.dev.
+#
+# Runs only when the WORKERS_DEPLOY_TARGETS repository variable lists
+# "production". Setup: docs/wiki/releases.md on the staging branch.
+# Once staging is merged into master, workers-deploy.yml deploys production on
+# every push to master and this file can be deleted.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit of the app to deploy"
+        required: true
+        default: "staging"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    if: contains(vars.WORKERS_DEPLOY_TARGETS, 'production')
+    uses: mychesstour/mychesstour/.github/workflows/worker-deploy.yml@staging
+    with:
+      target: production
+      ref: ${{ inputs.ref }}
+    secrets: inherit
