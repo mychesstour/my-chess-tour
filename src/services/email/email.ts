@@ -12,7 +12,10 @@ function escapeHtml(value: string): string {
 }
 
 export async function sendVerificationEmail(email: string, code: string) {
-  const html = loadTemplate("verification.html").replace("{{code}}", code);
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const html = loadTemplate("verification.html")
+    .replace("{{code}}", code)
+    .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const { error } = await deliverEmail({
     to: email,

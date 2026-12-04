@@ -68,6 +68,16 @@ describe("sendVerificationEmail", () => {
     expect(html).not.toContain("{{code}}");
   });
 
+  it("links the footer to the site", async () => {
+    process.env.NEXT_PUBLIC_SITE_URL = "https://mychesstour.com";
+    mockLoadTemplate.mockReturnValue('{{code}} <a href="{{siteUrl}}">site</a>');
+
+    await sendVerificationEmail("player@example.com", "ABC123");
+
+    const { html } = mockSend.mock.calls[0][0];
+    expect(html).toBe('ABC123 <a href="https://mychesstour.com">site</a>');
+  });
+
   it("sends to the correct email address", async () => {
     await sendVerificationEmail("player@example.com", "ABC123");
 

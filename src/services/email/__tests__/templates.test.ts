@@ -103,6 +103,8 @@ describe("email templates", () => {
     ["helper-invitation.html", "{{playerName}}"],
     ["helper-invitation.html", "{{relationshipLabel}}"],
     ["reset-password.html", "{{siteUrl}}"],
+    ["verification.html", "{{siteUrl}}"],
+    ["verification.html", "{{code}}"],
   ])("%s renders %s", (name, placeholder) => {
     expect(read(name)).toContain(placeholder);
   });
