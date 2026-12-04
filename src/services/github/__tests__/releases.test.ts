@@ -46,8 +46,8 @@ describe("getChangelog", () => {
     mockPaginate.mockResolvedValue([]);
     await getChangelog();
     expect(mockPaginate).toHaveBeenCalledWith("listReleases", {
-      owner: "nzmksk",
-      repo: "my-chess-tour",
+      owner: "mychesstour",
+      repo: "mychesstour",
       per_page: 100,
     });
   });

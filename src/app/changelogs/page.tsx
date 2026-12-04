@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     "What's new in MY Chess Tour: every release, newest first, with what was added, improved and fixed.",
 };
 
-const RELEASES_URL = "https://github.com/nzmksk/my-chess-tour/releases";
+const RELEASES_URL = "https://github.com/mychesstour/mychesstour/releases";
 
 function pageHref(page: number): string {
   return page === 1 ? "/changelogs" : `/changelogs?page=${page}`;
