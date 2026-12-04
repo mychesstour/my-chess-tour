@@ -9,10 +9,8 @@ vi.mock("../template-source", () => ({
   loadTemplate: mockLoadTemplate,
 }));
 
-vi.mock("resend", () => ({
-  Resend: vi.fn(function () {
-    return { emails: { send: mockSend } };
-  }),
+vi.mock("../transport", () => ({
+  deliverEmail: mockSend,
 }));
 
 import {
@@ -85,7 +83,7 @@ describe("sendVerificationEmail", () => {
     expect(subject).toMatch(/verification code/i);
   });
 
-  it("throws when Resend returns an error", async () => {
+  it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "Sending failed" } });
 
     await expect(
@@ -149,7 +147,7 @@ describe("sendPasswordResetEmail", () => {
     expect(subject).toMatch(/reset/i);
   });
 
-  it("throws when Resend returns an error", async () => {
+  it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "Sending failed" } });
 
     await expect(
@@ -247,7 +245,7 @@ describe("sendTournamentCancellationEmail", () => {
     expect(subject).toMatch(/cancelled/i);
   });
 
-  it("throws when Resend returns an error", async () => {
+  it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "Sending failed" } });
 
     await expect(
@@ -349,7 +347,7 @@ describe("sendCancellationReviewEmail", () => {
     );
   });
 
-  it("throws when Resend returns an error", async () => {
+  it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "Sending failed" } });
 
     await expect(
@@ -451,7 +449,7 @@ describe("sendBankVerificationEmail", () => {
     expect(html).toContain("&lt;b&gt;bad&lt;/b&gt;");
   });
 
-  it("throws when Resend reports an error", async () => {
+  it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "boom" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
@@ -1276,7 +1274,7 @@ describe("sendPrizeAwardedEmail", () => {
     expect(sent().html).toContain("&lt;b&gt;Open&lt;/b&gt;");
   });
 
-  it("throws when Resend fails", async () => {
+  it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "rate limited" } });
     await expect(sendPrizeAwardedEmail("w@example.com", base)).rejects.toThrow(
       "rate limited",
@@ -1405,7 +1403,7 @@ describe("sendPrizeFundingRequestEmail", () => {
     expect(mockSend).not.toHaveBeenCalled();
   });
 
-  it("throws when Resend refuses", async () => {
+  it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "rate limited" } });
     await expect(sendPrizeFundingRequestEmail("pay@acme.test", base)).rejects.toThrow(
       /rate limited/,
@@ -1557,7 +1555,7 @@ describe("sendGuardianshipAgeOutEmail (#721)", () => {
     expect(sent().html).toContain("Ask Gwen Guardian to hand the record over to you");
   });
 
-  it("throws when Resend refuses", async () => {
+  it("throws when the email can't be sent", async () => {
     mockSend.mockResolvedValue({ error: { message: "rate limited" } });
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
