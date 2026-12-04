@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as React from "react";
 
@@ -39,6 +39,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import RootLayout from "../layout";
+import { getNavUser } from "@/services/supabase/permission";
 
 describe("RootLayout", () => {
   // RootLayout is an async server component, so resolve it to an element first.
@@ -85,5 +86,19 @@ describe("RootLayout", () => {
     mockPathname.mockReturnValue("/admin/dashboard");
     const html = await renderLayout("test");
     expect(html).not.toContain("<footer");
+  });
+
+  describe("in pre-launch mode (#822)", () => {
+    beforeEach(() => vi.stubEnv("PRE_LAUNCH", "true"));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("renders the page alone, without the footer or the signed-in user", async () => {
+      vi.mocked(getNavUser).mockClear();
+      mockPathname.mockReturnValue("/");
+      const html = await renderLayout(<span id="child">hello</span>);
+      expect(html).toContain('<span id="child">hello</span>');
+      expect(html).not.toContain("<footer");
+      expect(getNavUser).not.toHaveBeenCalled();
+    });
   });
 });

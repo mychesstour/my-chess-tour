@@ -10,6 +10,7 @@ import { HideOnAdmin } from "@/components/HideOnAdmin";
 import { WhatsNew } from "@/components/WhatsNew";
 import { getNavUser } from "@/services/supabase/permission";
 import { toAuthUser } from "@/lib/auth/auth-user";
+import { isPreLaunch } from "@/lib/pre-launch";
 
 const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}})();`;
 
@@ -28,20 +29,26 @@ const lato = Lato({
 const SITE_NAME = "MY Chess Tour";
 const SITE_DESCRIPTION =
   "Find and register for chess tournaments across Malaysia. Pay online with FPX, DuitNow QR, or e-wallet.";
+const COMING_SOON_TITLE = "MY Chess Tour — Coming Soon";
+const COMING_SOON_DESCRIPTION =
+  "Malaysia's finest chess tournament hub. Join the waitlist.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const headersList = await headers();
   const host = headersList.get("host") || "";
 
   const noindex = host.startsWith("admin.") || host.startsWith("staging");
+  const preLaunch = isPreLaunch();
+  const title = preLaunch ? COMING_SOON_TITLE : SITE_NAME;
+  const description = preLaunch ? COMING_SOON_DESCRIPTION : SITE_DESCRIPTION;
 
   return {
     title: {
-      default: SITE_NAME,
+      default: title,
       template: "%s | MY Chess Tour",
     },
     applicationName: SITE_NAME,
-    description: SITE_DESCRIPTION,
+    description,
     robots: noindex
       ? { index: false, follow: false }
       : { index: true, follow: true },
@@ -49,15 +56,15 @@ export async function generateMetadata(): Promise<Metadata> {
       icon: "/mct-logo-square.svg",
     },
     openGraph: {
-      title: SITE_NAME,
-      description: SITE_DESCRIPTION,
+      title,
+      description,
       type: "website",
       siteName: SITE_NAME,
     },
     twitter: {
       card: "summary",
-      title: SITE_NAME,
-      description: SITE_DESCRIPTION,
+      title,
+      description,
     },
   };
 }
@@ -70,7 +77,8 @@ export default async function RootLayout({
   // Resolve the signed-in user once per full page load (local getClaims for
   // identity + one PK read for the avatar, both cached per request) so the
   // client store seeds without a round-trip.
-  const nav = await getNavUser();
+  const preLaunch = isPreLaunch();
+  const nav = preLaunch ? null : await getNavUser();
   const initialUser = nav
     ? toAuthUser({
         sub: nav.claims.id,
@@ -95,18 +103,22 @@ export default async function RootLayout({
           so the footer sits at the bottom of a short page instead of mid-screen. */}
       <body className="flex flex-col">
         <ThemeProvider>
-          <AuthProvider
-            initialUser={initialUser}
-            initialAvatar={initialAvatar}
-            initialOrganizations={initialOrganizations}
-          >
+          {preLaunch ? (
             <div className="flex flex-1 flex-col">{children}</div>
-            <HideOnAdmin>
-              <Footer />
-            </HideOnAdmin>
-            <BugReport />
-            <WhatsNew />
-          </AuthProvider>
+          ) : (
+            <AuthProvider
+              initialUser={initialUser}
+              initialAvatar={initialAvatar}
+              initialOrganizations={initialOrganizations}
+            >
+              <div className="flex flex-1 flex-col">{children}</div>
+              <HideOnAdmin>
+                <Footer />
+              </HideOnAdmin>
+              <BugReport />
+              <WhatsNew />
+            </AuthProvider>
+          )}
         </ThemeProvider>
       </body>
     </html>

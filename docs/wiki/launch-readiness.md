@@ -132,7 +132,7 @@ Organizer payouts (#519–#522) and the platform prize pool (#523) moved from �
 ## 3. Visitor / public flows
 
 ### V1. Waitlist — removed (#615)
-- The "Coming Soon" page and its form are gone; `/` is now the tournament list (V2). The `waitlist` table stays, so earlier entries survive, and the deletion runbook still clears a user's entry ([account-deletion.md](./account-deletion.md)). Nothing writes to it.
+- The "Coming Soon" page and its form are gone; `/` is now the tournament list (V2). The `waitlist` table stays, so earlier entries survive, and the deletion runbook still clears a user's entry ([account-deletion.md](./account-deletion.md)). Until launch, the production Worker serves only the waitlist page again, in pre-launch mode (#822, [releases.md](./releases.md#pre-launch-mode)); launching turns it off.
 
 ### V2. Browse & discover tournaments — ✅ Built
 - **Entry:** `/` (`src/app/page.tsx`, list components under `src/app/tournaments/_components/`) → `GET /api/v1/tournaments` (returns `status='published'` only, revalidated daily and on change); live spot counts via RPC `get_participant_counts`. `/tournaments` 301-redirects to `/`, keeping filter query strings.

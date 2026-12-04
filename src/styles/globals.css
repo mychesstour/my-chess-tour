@@ -236,6 +236,14 @@
     @apply text-gold-bright mb-2 block;
   }
 
+  .progress-fill {
+    background: linear-gradient(
+      90deg,
+      var(--color-gold-bright),
+      var(--color-gold-deep)
+    );
+  }
+
   .card {
     @apply bg-bg-surface border-border rounded-lg border;
   }

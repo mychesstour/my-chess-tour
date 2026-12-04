@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockGet = vi.hoisted(() => vi.fn());
 
@@ -74,5 +74,29 @@ describe("generateMetadata", () => {
     mockGet.mockReturnValue("example.com");
     const meta = await generateMetadata();
     expect((meta.icons as { icon: string }).icon).toBe("/mct-logo-square.svg");
+  });
+
+  describe("in pre-launch mode (#822)", () => {
+    beforeEach(() => vi.stubEnv("PRE_LAUNCH", "true"));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("titles and describes the coming-soon page", async () => {
+      mockGet.mockReturnValue("www.mychesstour.com");
+      const meta = await generateMetadata();
+      expect(meta.title).toEqual({
+        default: "MY Chess Tour — Coming Soon",
+        template: "%s | MY Chess Tour",
+      });
+      expect(meta.description).toBe(
+        "Malaysia's finest chess tournament hub. Join the waitlist.",
+      );
+      expect(meta.openGraph).toMatchObject({
+        title: "MY Chess Tour — Coming Soon",
+      });
+      expect(meta.twitter).toMatchObject({
+        title: "MY Chess Tour — Coming Soon",
+      });
+      expect(meta.robots).toEqual({ index: true, follow: true });
+    });
   });
 });

@@ -98,3 +98,74 @@ describe("proxy origin policy (#614)", () => {
     expect(res.headers.get("access-control-allow-origin")).toBeNull();
   });
 });
+
+describe("proxy pre-launch mode (#822)", () => {
+  beforeEach(() => {
+    vi.stubEnv("PRE_LAUNCH", "true");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("serves the coming-soon page at / without touching the session", async () => {
+    const res = await proxy(request("/", "GET"));
+    expect(res.headers.get("x-middleware-rewrite")).toBe(`${SITE}/coming-soon`);
+    expect(mockCreateServerClient).not.toHaveBeenCalled();
+  });
+
+  it("keeps the server action POST on / going to the coming-soon page", async () => {
+    const res = await proxy(
+      request("/", "POST", { origin: SITE, "next-action": "abc123" }),
+    );
+    expect(res.headers.get("x-middleware-rewrite")).toBe(`${SITE}/coming-soon`);
+  });
+
+  it.each([
+    "/tournaments",
+    "/tournaments/merdeka-open/register",
+    "/auth/login",
+    "/admin",
+    "/coming-soon",
+  ])("sends %s to /", async (path) => {
+    const res = await proxy(request(path, "GET"));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe(`${SITE}/`);
+    expect(mockCreateServerClient).not.toHaveBeenCalled();
+  });
+
+  it("answers other API routes with a 404", async () => {
+    const res = await proxy(request("/api/v1/tournaments", "GET"));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({
+      error: { code: "NOT_FOUND", message: "Not found" },
+    });
+  });
+
+  it.each(["/api/v1/webhooks/chip", "/api/v1/cron/refunds", "/robots.txt"])(
+    "lets %s through",
+    async (path) => {
+      const res = await proxy(request(path, "POST"));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+      expect(res.headers.get("location")).toBeNull();
+    },
+  );
+
+  it("still refuses a cross-site API write before the 404", async () => {
+    const res = await proxy(
+      request("/api/v1/tournaments/merdeka-open/checkout", "POST", {
+        origin: EVIL,
+        "content-type": "application/x-www-form-urlencoded",
+      }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it("leaves the app alone when PRE_LAUNCH is anything but 'true'", async () => {
+    vi.stubEnv("PRE_LAUNCH", "");
+    const res = await proxy(request("/tournaments", "GET"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+});

@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { MetadataRoute } from "next";
+import { isPreLaunch } from "@/lib/pre-launch";
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const headersList = await headers();
@@ -10,6 +11,12 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   if (noindex) {
     return {
       rules: { userAgent: "*", disallow: "/" },
+    };
+  }
+
+  if (isPreLaunch()) {
+    return {
+      rules: { userAgent: "*", allow: "/$", disallow: "/" },
     };
   }
 

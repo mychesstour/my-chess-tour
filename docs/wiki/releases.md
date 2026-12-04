@@ -142,12 +142,31 @@ The app is moving from Netlify to Cloudflare Workers (#795, ADR 0030). Until the
 All three call `.github/workflows/worker-deploy.yml`, which builds with `vite build --mode <mode>` and then deploys that build with `cf deploy --prebuilt` (`cf previews deploy` for a preview).
 
 - **One config, two Workers.** `cloudflare.config.ts` picks the Worker and its Response Store bucket from cf's mode: `production` → production, anything else → staging. They never share a cache. A preview build uses the staging Worker with its own bucket (`preview-response-store-cache-bodies`), and a preview of production is refused.
-- **Runtime values are declared in `cloudflare.config.ts`.** A server-side `process.env` value reaches the Worker only if the config declares it. Secrets use `bindings.secret()` and get their value on the Worker (dashboard or `npx cf workers secrets update`); a new one needs a value on the staging Worker, its Previews Base and the production Worker before the change that declares it is merged. Plain values (`CHIP_SEND_API_URL`, `AUDIT_LOG_PRUNE`) are set per target in the config's `targets` with `bindings.text()`. Don't change the Worker's configuration in the dashboard (variables, bindings): CI deploys with `cf deploy --force`, which replaces it with the config's, and Cloudflare's prompt to copy variables into `wrangler.toml` doesn't apply to this project. Secrets are kept across deploys.
+- **Runtime values are declared in `cloudflare.config.ts`.** A server-side `process.env` value reaches the Worker only if the config declares it. Secrets use `bindings.secret()` and get their value on the Worker (dashboard or `npx cf workers secrets update`); a new one needs a value on the staging Worker, its Previews Base and the production Worker before the change that declares it is merged. Plain values (`CHIP_SEND_API_URL`, `AUDIT_LOG_PRUNE`, `PRE_LAUNCH`) are set per target in the config's `targets` with `bindings.text()`. Don't change the Worker's configuration in the dashboard (variables, bindings): CI deploys with `cf deploy --force`, which replaces it with the config's, and Cloudflare's prompt to copy variables into `wrangler.toml` doesn't apply to this project. Secrets are kept across deploys.
 - **Previews never touch production.** They run with the staging Worker's Previews secrets (staging's Supabase project and CHIP sandbox keys) and get their own Durable Object namespace. Their `workers.dev` URL sends `X-Robots-Tag: noindex`, as Netlify's deploy previews do (#653). Forks and Dependabot get no preview: their runs can't read the Cloudflare token.
 - **Build-time values.** `NEXT_PUBLIC_*` values are inlined by the build, so each target reads them from the GitHub environment of the same name (`staging`, `production`, `preview`). A preview's `NEXT_PUBLIC_SITE_URL` is computed from its URL instead. A missing required value fails the build with an error naming it.
 - **A failed run changes nothing.** The build finishes before anything is uploaded, and cf only moves traffic to a new version after the whole upload succeeds, so the previous version keeps serving, as with a failed Netlify build. The run's summary and the environment link on the commit or PR show the deployed URL.
 - **Concurrency.** A newer push cancels a staging or preview deploy still in progress. Production deploys queue instead.
 - **Version.** See [On GitHub Actions](#on-github-actions-cloudflare-workers).
+
+### Pre-launch mode
+
+Until launch, the production Worker serves only the coming-soon waitlist page (#822), not the app. It's switched by `PRE_LAUNCH` in `cloudflare.config.ts`: `"true"` for production, empty for staging (and so for previews). Anything other than exactly `"true"` turns it off.
+
+With it on, `src/proxy.ts` decides every request before the app sees it:
+
+| Request | Answer |
+| -- | -- |
+| `/` | The waitlist page (`src/app/coming-soon/page.tsx`), served at `/` |
+| `/api/v1/webhooks/*`, `/api/v1/cron/*`, `/robots.txt` | Handled as usual |
+| Any other `/api/*` | 404 |
+| Any other page, `/coming-soon` included | 307 redirect to `/` |
+
+The root layout leaves out the footer, the bug report button, the "What's new" dialog and the signed-in user, and titles the site "MY Chess Tour — Coming Soon". `robots.txt` allows only `/`. With the mode off, `/coming-soon` is a 404 and the waitlist action refuses, so staging behaves as before.
+
+The form writes the `waitlist` table with the service role. No client role can read or write that table (`supabase/tests/waitlist.sql`). Its six roles mirror `src/lib/waitlist-roles.ts`.
+
+**To launch**, set production's `PRE_LAUNCH` to `""` in `cloudflare.config.ts` and merge. Production's database must have the app's migrations first: the pre-launch page only needs the `waitlist` table.
 
 ### Redeploying by hand
 
