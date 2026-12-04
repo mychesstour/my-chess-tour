@@ -3,6 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SIGNUP_STEP_COOKIE } from "@/lib/auth/signup-cookie";
 import { SESSION_ONLY_COOKIE, stripPersistence } from "@/lib/auth/session-cookie";
 import { applyCorsHeaders, enforceApiOrigin } from "@/lib/http/origin-policy";
+import {
+  COMING_SOON_PATH,
+  isOpenDuringPreLaunch,
+  isPreLaunch,
+} from "@/lib/pre-launch";
 import { enforceApiBaseline } from "@/services/rate-limit/limiter";
 
 export async function proxy(request: NextRequest) {
@@ -11,7 +16,27 @@ export async function proxy(request: NextRequest) {
   return applyCorsHeaders(request, await handleRequest(request));
 }
 
+function preLaunchResponse(request: NextRequest): NextResponse | null {
+  const { pathname } = request.nextUrl;
+  if (isOpenDuringPreLaunch(pathname)) return null;
+  if (pathname === "/") {
+    return NextResponse.rewrite(new URL(COMING_SOON_PATH, request.url));
+  }
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json(
+      { error: { code: "NOT_FOUND", message: "Not found" } },
+      { status: 404 },
+    );
+  }
+  return NextResponse.redirect(new URL("/", request.url));
+}
+
 async function handleRequest(request: NextRequest): Promise<NextResponse> {
+  if (isPreLaunch()) {
+    const gated = preLaunchResponse(request);
+    if (gated) return gated;
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const sessionOnly = request.cookies.get(SESSION_ONLY_COOKIE)?.value === "1";

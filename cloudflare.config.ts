@@ -9,6 +9,7 @@ const targets = {
     vars: {
       CHIP_SEND_API_URL: "https://staging-api.chip-in.asia/api",
       AUDIT_LOG_PRUNE: "",
+      PRE_LAUNCH: "",
     },
   },
   production: {
@@ -18,6 +19,7 @@ const targets = {
     vars: {
       CHIP_SEND_API_URL: "https://api.chip-in.asia/api",
       AUDIT_LOG_PRUNE: "",
+      PRE_LAUNCH: "true",
     },
   },
 } as const;
@@ -78,6 +80,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
         GITHUB_WEBHOOK_SECRET: bindings.secret(),
         CHIP_SEND_API_URL: bindings.text(vars.CHIP_SEND_API_URL),
         AUDIT_LOG_PRUNE: bindings.text(vars.AUDIT_LOG_PRUNE),
+        PRE_LAUNCH: bindings.text(vars.PRE_LAUNCH),
       },
     }),
   };
