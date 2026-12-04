@@ -126,6 +126,19 @@ describe("sendPasswordResetEmail", () => {
     expect(html).toContain(link);
   });
 
+  it("links the footer to the site", async () => {
+    process.env.NEXT_PUBLIC_SITE_URL = "https://mychesstour.com";
+    mockLoadTemplate.mockReturnValue('<a href="{{siteUrl}}">site</a>');
+
+    await sendPasswordResetEmail(
+      "player@example.com",
+      "https://example.com/reset",
+    );
+
+    const { html } = mockSend.mock.calls[0][0];
+    expect(html).toBe('<a href="https://mychesstour.com">site</a>');
+  });
+
   it("sends to the correct email address", async () => {
     await sendPasswordResetEmail(
       "player@example.com",

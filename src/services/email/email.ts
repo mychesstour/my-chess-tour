@@ -27,10 +27,10 @@ export async function sendVerificationEmail(email: string, code: string) {
 }
 
 export async function sendPasswordResetEmail(email: string, resetLink: string) {
-  const html = loadTemplate("reset-password.html").replace(
-    /\{\{resetLink\}\}/g,
-    resetLink,
-  );
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const html = loadTemplate("reset-password.html")
+    .replace(/\{\{resetLink\}\}/g, resetLink)
+    .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
   const { error } = await deliverEmail({
     to: email,

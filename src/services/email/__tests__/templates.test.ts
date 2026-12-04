@@ -39,6 +39,11 @@ describe("email templates", () => {
       expect(count(html, "</div>")).toBe(count(html, "<div"));
     });
 
+    it("has no dead or misspelled site links", () => {
+      expect(html).not.toContain('href="#"');
+      expect(html).not.toContain("mychessstour");
+    });
+
     it("names only the shared support address", () => {
       const addresses = html.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) ?? [];
       for (const address of addresses) {
@@ -97,6 +102,7 @@ describe("email templates", () => {
     ["account-claim.html", "{{playerName}}"],
     ["helper-invitation.html", "{{playerName}}"],
     ["helper-invitation.html", "{{relationshipLabel}}"],
+    ["reset-password.html", "{{siteUrl}}"],
   ])("%s renders %s", (name, placeholder) => {
     expect(read(name)).toContain(placeholder);
   });
