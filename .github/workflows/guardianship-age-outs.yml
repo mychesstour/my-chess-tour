@@ -20,14 +20,6 @@ concurrency:
 jobs:
   age-outs:
     name: Notify and end aged-out guardianships
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: POST to the cron route
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
-        run: |
-          curl -fsS --max-time 70 -X POST \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            "${PRODUCTION_URL}/api/v1/cron/guardianships"
+    uses: ./.github/workflows/cron-call.yml
+    with:
+      route: guardianships

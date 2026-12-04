@@ -1,0 +1,85 @@
+name: Call a cron route
+
+# Shared by every scheduled job (#835). POSTs /api/v1/cron/<route> with
+# "Authorization: Bearer $CRON_SECRET" and, for routes that work in chunks,
+# keeps calling while the answer says `more: true`, up to max-calls.
+#
+# Until launch the jobs call staging: production only serves the waitlist
+# (PRE_LAUNCH) and has no users. The URL and secret come from the staging
+# environment (NEXT_PUBLIC_SITE_URL and CRON_SECRET), which admits the staging
+# branch that GitHub runs schedules from. `deployment: false` keeps the
+# 5-minute refund sweep from filling the environment's deployment history.
+#
+# At launch, point this at production in this one place. The production
+# environment only admits master, so give the jobs an environment of their own
+# that admits staging and holds only production's CRON_SECRET and
+# NEXT_PUBLIC_SITE_URL. See README.md, "Scheduled jobs".
+on:
+  workflow_call:
+    inputs:
+      route:
+        description: Path under /api/v1/cron/, e.g. "refunds".
+        type: string
+        required: true
+      max-time:
+        description: Seconds one call may take; the route's maxDuration plus a margin.
+        type: number
+        default: 70
+      max-calls:
+        description: Calls per run while the route answers `more` true.
+        type: number
+        default: 1
+      timeout-minutes:
+        description: Limit for the whole run.
+        type: number
+        default: 5
+
+permissions: {}
+
+jobs:
+  call:
+    name: POST /api/v1/cron/${{ inputs.route }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    environment:
+      name: staging
+      deployment: false
+    steps:
+      - name: POST to the cron route
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          ROUTE: ${{ inputs.route }}
+          MAX_TIME: ${{ inputs.max-time }}
+          MAX_CALLS: ${{ inputs.max-calls }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "$CRON_SECRET" ] || missing="$missing the CRON_SECRET secret"
+          [ -n "$SITE_URL" ] || missing="$missing the NEXT_PUBLIC_SITE_URL variable"
+          if [ -n "$missing" ]; then
+            echo "::error::The staging environment is missing$missing. See README.md, \"Scheduled jobs\"."
+            exit 1
+          fi
+          case "$SITE_URL" in
+            https://*) ;;
+            *)
+              echo "::error::NEXT_PUBLIC_SITE_URL must start with https://."
+              exit 1
+              ;;
+          esac
+
+          url="${SITE_URL%/}/api/v1/cron/${ROUTE}"
+          for i in $(seq 1 "$MAX_CALLS"); do
+            if ! body=$(curl -sS --fail-with-body --max-time "$MAX_TIME" -X POST \
+              -H "Authorization: Bearer ${CRON_SECRET}" "$url"); then
+              echo "::error::call $i to $url failed: $body"
+              exit 1
+            fi
+            echo "call $i: $body"
+            more=$(jq -r '.data.more // false' <<<"$body" 2>/dev/null || echo false)
+            if [ "$more" != "true" ]; then
+              exit 0
+            fi
+          done
+          echo "::warning::/api/v1/cron/${ROUTE} still had work after $MAX_CALLS calls; the next run continues."
