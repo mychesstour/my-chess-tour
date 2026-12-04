@@ -18,7 +18,7 @@ name: Deploy the production Worker
 # Once staging is merged into master, workers-deploy.yml deploys production on
 # every push to master and this file can be deleted.
 #
-# DEPLOY_REQUEST: 2
+# DEPLOY_REQUEST: 3
 on:
   push:
     branches: ["master"]
