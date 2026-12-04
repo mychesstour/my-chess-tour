@@ -29,24 +29,11 @@ concurrency:
 jobs:
   sweep:
     name: Fire queued cancellation refunds
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: POST to the cron route until nothing is left
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
-          MAX_CALLS: "40"
-        # Each call stops starting refunds after a few seconds; the route's
-        # ceiling is its 60s maxDuration.
-        run: |
-          for i in $(seq 1 "$MAX_CALLS"); do
-            body=$(curl -fsS --max-time 70 -X POST \
-              -H "Authorization: Bearer ${CRON_SECRET}" \
-              "${PRODUCTION_URL}/api/v1/cron/refunds")
-            echo "call $i: $body"
-            if [ "$(echo "$body" | jq -r '.data.more')" != "true" ]; then
-              exit 0
-            fi
-          done
-          echo "::warning::Refunds still queued after $MAX_CALLS calls; the next run continues."
+    uses: ./.github/workflows/cron-call.yml
+    with:
+      route: refunds
+      # Each call stops starting refunds after a few seconds; the route's
+      # ceiling is its 60s maxDuration.
+      max-time: 70
+      max-calls: 40
+      timeout-minutes: 10

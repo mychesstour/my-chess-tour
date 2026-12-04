@@ -13,13 +13,9 @@ permissions: {}
 jobs:
   refresh:
     name: Trigger monthly FIDE rating sync
-    runs-on: ubuntu-latest
-    steps:
-      - name: POST to the cron route
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
-        run: |
-          curl -fsS -X POST \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            "${PRODUCTION_URL}/api/v1/cron/fide-ratings"
+    uses: ./.github/workflows/cron-call.yml
+    with:
+      route: fide-ratings
+      # The route can take up to its 300s maxDuration.
+      max-time: 320
+      timeout-minutes: 10

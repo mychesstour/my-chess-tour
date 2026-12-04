@@ -26,22 +26,9 @@ concurrency:
 jobs:
   prune:
     name: Prune audit logs past retention
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: POST to the cron route until nothing is left
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
-          MAX_CALLS: "20"
-        run: |
-          for i in $(seq 1 "$MAX_CALLS"); do
-            body=$(curl -fsS --max-time 70 -X POST \
-              -H "Authorization: Bearer ${CRON_SECRET}" \
-              "${PRODUCTION_URL}/api/v1/cron/audit-logs")
-            echo "call $i: $body"
-            if [ "$(echo "$body" | jq -r '.data.more')" != "true" ]; then
-              exit 0
-            fi
-          done
-          echo "::warning::Audit-log rows past retention remain after $MAX_CALLS calls; the next run continues."
+    uses: ./.github/workflows/cron-call.yml
+    with:
+      route: audit-logs
+      max-time: 70
+      max-calls: 20
+      timeout-minutes: 10
