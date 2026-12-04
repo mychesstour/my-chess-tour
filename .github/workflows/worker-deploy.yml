@@ -156,8 +156,11 @@ jobs:
           if [ "$TARGET" = preview ]; then
             npx cf previews deploy --prebuilt --mode "$MODE" --preview-name "$PREVIEW_NAME"
           else
+            # cloudflare.config.ts is the source of truth. Without --force, cf
+            # aborts whenever the Worker was edited in the dashboard since the
+            # last deploy, and the dashboard edit stays live.
             message=$(git log -1 --format=%s)
-            npx cf deploy --prebuilt --mode "$MODE" \
+            npx cf deploy --prebuilt --force --mode "$MODE" \
               --tag "${COMMIT_REF:0:7}" --message "${message:0:100}"
           fi
           echo "Deployed $APP_VERSION ($COMMIT_REF) to $NEXT_PUBLIC_SITE_URL" >> "$GITHUB_STEP_SUMMARY"
