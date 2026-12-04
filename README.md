@@ -144,22 +144,25 @@ docs/adr/            Architecture decision records: the why behind non-obvious c
 
 ## Scheduled jobs
 
-There is no `pg_cron` and no Netlify scheduler. Each job is a GitHub Actions workflow that POSTs a cron route with `Authorization: Bearer $CRON_SECRET`. GitHub cron is always UTC; Malaysia is UTC+8.
+There is no `pg_cron` and no platform scheduler. Each job is a GitHub Actions workflow that hands its route to the shared `cron-call.yml`, which POSTs it with `Authorization: Bearer $CRON_SECRET`. GitHub cron is always UTC; Malaysia is UTC+8.
 
-| Job                  | Workflow                   | Schedule (UTC) | Frequency                                 | Route (time limit)                  | What it does                                                                                                                                                                                                                                                                                   |
-| -------------------- | -------------------------- | -------------- | ----------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cancellation refunds | `cancellation-refunds.yml` | `*/5 * * * *`  | Every 5 minutes                           | `/api/v1/cron/refunds` (60 s)       | Sends the refunds an approved cancellation queued to CHIP. Each call fires a time-boxed chunk; the workflow keeps calling while the route answers `more: true`, up to 40 calls a run, and the next run picks up the rest. See [refund-flow.md](docs/wiki/refund-flow.md#the-refund-sweep-496). |
-| Payouts and prizes   | `organizer-payouts.yml`    | `0 1 * * *`    | Daily, 01:00 UTC (09:00 MYT)              | `/api/v1/cron/payouts` (300 s)      | Re-registers bank accounts still waiting on a CHIP Send verdict, settles stuck payouts, retries pending ones, pays every tournament 3 days past its end, then the same passes for prize awards and sponsor funding links. See [payout-flow.md](docs/wiki/payout-flow.md#the-daily-run).        |
-| FIDE ratings         | `fide-ratings.yml`         | `0 0 2 * *`    | Monthly, the 2nd at 00:00 UTC (08:00 MYT) | `/api/v1/cron/fide-ratings` (300 s) | Refreshes every player's FIDE ratings and title after FIDE publishes its monthly list.                                                                                                                                                                                                         |
+| Job                   | Workflow                    | Schedule (UTC) | Frequency                                 | Route (time limit)                  | What it does                                                                                                                                                                                                                                                                                   |
+| --------------------- | --------------------------- | -------------- | ----------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cancellation refunds  | `cancellation-refunds.yml`  | `*/5 * * * *`  | Every 5 minutes                           | `/api/v1/cron/refunds` (60 s)       | Sends the refunds an approved cancellation queued to CHIP. Each call fires a time-boxed chunk; the workflow keeps calling while the route answers `more: true`, up to 40 calls a run, and the next run picks up the rest. See [refund-flow.md](docs/wiki/refund-flow.md#the-refund-sweep-496). |
+| Payouts and prizes    | `organizer-payouts.yml`     | `0 1 * * *`    | Daily, 01:00 UTC (09:00 MYT)              | `/api/v1/cron/payouts` (300 s)      | Re-registers bank accounts still waiting on a CHIP Send verdict, settles stuck payouts, retries pending ones, pays every tournament 3 days past its end, then the same passes for prize awards and sponsor funding links. See [payout-flow.md](docs/wiki/payout-flow.md#the-daily-run).        |
+| FIDE ratings          | `fide-ratings.yml`          | `0 0 2 * *`    | Monthly, the 2nd at 00:00 UTC (08:00 MYT) | `/api/v1/cron/fide-ratings` (300 s) | Refreshes every player's FIDE ratings and title after FIDE publishes its monthly list.                                                                                                                                                                                                         |
+| Audit-log retention   | `audit-log-retention.yml`   | `30 2 * * *`   | Daily, 02:30 UTC (10:30 MYT)              | `/api/v1/cron/audit-logs` (60 s)    | Deletes `audit_logs` rows past their retention, a batch per call, up to 20 calls a run. Only reports what it would delete until the Worker's `AUDIT_LOG_PRUNE` is `delete`. See [audit-logs.md](docs/wiki/audit-logs.md).                                                                      |
+| Guardianship age-outs | `guardianship-age-outs.yml` | `0 3 * * *`    | Daily, 03:00 UTC (11:00 MYT)              | `/api/v1/cron/guardianships` (60 s) | Emails guardians whose dependent turns 18 within 30 days or has just turned 18, and ends `minor` guardianships whose 30-day grace period is over (#721).                                                                                                                                       |
 
-- **Production only.** All three call `PRODUCTION_URL` (a repository secret), so staging runs nothing on a schedule. To exercise a job on staging, call its route yourself:
+- **Staging until launch (#835).** Production only serves the waitlist, so every job calls staging. `cron-call.yml` reads the **staging** GitHub environment's `CRON_SECRET` secret (the same value as the staging Worker's) and `NEXT_PUBLIC_SITE_URL` variable, with `deployment: false` so the runs don't fill its deployment history. A run missing either fails with an error naming it, and a refused call prints the route's answer.
+- **At launch, switch to production in `cron-call.yml` only.** The `production` environment admits only `master`, and GitHub runs schedules from the default branch (`staging`), so give the jobs an environment of their own that admits `staging` and holds only production's `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL`, then name it in `cron-call.yml`. To exercise a route by hand meanwhile:
   ```sh
-  curl -fsS -X POST -H "Authorization: Bearer $STAGING_CRON_SECRET" \
-    https://staging.mychesstour.com/api/v1/cron/refunds   # or /payouts, /fide-ratings
+  curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" \
+    https://staging.mychesstour.com/api/v1/cron/refunds   # or /payouts, /fide-ratings, /audit-logs, /guardianships
   ```
-- **On demand:** every workflow also has **Run workflow** in the Actions tab. All three are safe to re-run or overlap: each refund, payout and award is claimed under a row lock, and CHIP dedupes on our reference.
+- **On demand:** every workflow also has **Run workflow** in the Actions tab. All of them are safe to re-run or overlap: each refund, payout and award is claimed under a row lock, CHIP dedupes on our reference, and each age-out notice goes out once.
 - **Timing is best effort.** GitHub can start a scheduled run late under load, and it runs schedules from the default branch (`staging`). In a public repository it also disables scheduled workflows after 60 days without commits; re-enable them from the Actions tab if that happens.
-- **Not scheduled:** expiring abandoned checkouts happens lazily when the data is read ([payment-flow.md](docs/wiki/payment-flow.md#expiry-no-chip-event)), and nothing prunes `audit_logs` yet (#507).
+- **Not scheduled:** expiring abandoned checkouts happens lazily when the data is read ([payment-flow.md](docs/wiki/payment-flow.md#expiry-no-chip-event)).
 
 ## Pre-launch checklists
 
@@ -203,12 +206,7 @@ Set every Netlify variable as described in [On Netlify](#on-netlify): secret or 
 
 **Verify end to end**
 
-The [scheduled jobs](#scheduled-jobs) only ever call production (`PRODUCTION_URL`), so on staging you trigger the cron routes by hand:
-
-```sh
-curl -fsS -X POST -H "Authorization: Bearer $STAGING_CRON_SECRET" \
-  https://staging.mychesstour.com/api/v1/cron/refunds   # or /payouts, /fide-ratings
-```
+Until launch the [scheduled jobs](#scheduled-jobs) call staging, using the staging GitHub environment's `CRON_SECRET` secret and `NEXT_PUBLIC_SITE_URL` variable. Run one from the Actions tab rather than waiting for its schedule.
 
 - [ ] Sign up → code email arrives → log in → reset the password.
 - [ ] Apply as an organizer → approve in `/admin/applications` → the bank account turns verified (CHIP Send webhook).
@@ -237,7 +235,7 @@ curl -fsS -X POST -H "Authorization: Bearer $STAGING_CRON_SECRET" \
 
 **GitHub**
 
-- [ ] Repository secrets for the scheduled jobs: `CRON_SECRET` (production's value) and `PRODUCTION_URL=https://www.mychesstour.com`.
+- [ ] Point the scheduled jobs at production: an environment that admits `staging` with production's `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL`, named in `cron-call.yml` ([Scheduled jobs](#scheduled-jobs)).
 - [ ] A second release webhook, to `https://www.mychesstour.com/api/v1/webhooks/github`, with production's `GITHUB_WEBHOOK_SECRET`.
 - [ ] Optionally `CLAUDE_CODE_OAUTH_TOKEN` for `claude.yml`.
 

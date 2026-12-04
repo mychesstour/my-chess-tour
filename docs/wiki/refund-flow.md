@@ -61,7 +61,7 @@ Approving a cancellation used to fire every refund inside the admin's PATCH. For
 - **Overlap is safe.** Two sweeps, or a sweep and an admin's Retry, both go through `claim_refund_fire`, so CHIP is called once.
 - **Not stuck yet.** Every refund now starts out unfired, so `list_stuck_refunds` counts a never-fired refund only once it was queued `REFUND_STUCK_AFTER_MINUTES` ago. Before that the sweep hasn't had its chance, and the dashboard banner shouldn't go red on every approval.
 
-The sweep workflow uses the existing `CRON_SECRET` and `PRODUCTION_URL` repository secrets.
+The sweep goes through the shared `cron-call.yml`, which calls staging until launch with the staging environment's `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL` (#835). See [Scheduled jobs](../../README.md#scheduled-jobs).
 
 ## Stuck refunds and the re-fire (#497)
 
