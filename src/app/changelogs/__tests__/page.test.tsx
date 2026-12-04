@@ -127,7 +127,7 @@ describe("/changelogs", () => {
     const html = await render();
     expect(html).toContain("couldn&#x27;t load the changelog");
     expect(html).toContain(
-      'href="https://github.com/nzmksk/my-chess-tour/releases"',
+      'href="https://github.com/mychesstour/mychesstour/releases"',
     );
   });
 

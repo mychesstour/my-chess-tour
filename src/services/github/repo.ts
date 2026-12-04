@@ -1,1 +1,1 @@
-export const REPO = { owner: "nzmksk", repo: "my-chess-tour" } as const;
+export const REPO = { owner: "mychesstour", repo: "mychesstour" } as const;
