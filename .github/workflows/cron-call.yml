@@ -10,6 +10,9 @@ name: Call a cron route
 # branch that GitHub runs schedules from. `deployment: false` keeps the
 # 5-minute refund sweep from filling the environment's deployment history.
 #
+# Callers must pass `secrets: inherit`. Without it the environment's secrets
+# reach this workflow empty, even though its variables come through.
+#
 # At launch, point this at production in this one place. The production
 # environment only admits master, so give the jobs an environment of their own
 # that admits staging and holds only production's CRON_SECRET and
@@ -58,7 +61,7 @@ jobs:
           [ -n "$CRON_SECRET" ] || missing="$missing the CRON_SECRET secret"
           [ -n "$SITE_URL" ] || missing="$missing the NEXT_PUBLIC_SITE_URL variable"
           if [ -n "$missing" ]; then
-            echo "::error::The staging environment is missing$missing. See README.md, \"Scheduled jobs\"."
+            echo "::error::Missing$missing. Check the staging environment has it and the calling workflow passes secrets: inherit. See README.md, \"Scheduled jobs\"."
             exit 1
           fi
           case "$SITE_URL" in

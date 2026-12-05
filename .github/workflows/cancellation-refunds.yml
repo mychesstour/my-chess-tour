@@ -30,6 +30,7 @@ jobs:
   sweep:
     name: Fire queued cancellation refunds
     uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
     with:
       route: refunds
       # Each call stops starting refunds after a few seconds; the route's
