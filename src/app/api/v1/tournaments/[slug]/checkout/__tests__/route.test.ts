@@ -678,13 +678,14 @@ describe("POST /api/v1/tournaments/:slug/checkout — resume", () => {
     expect(arg.cancel_redirect).not.toContain(VALID_UUID);
   });
 
-  it("names the participant on the CHIP product line, for the receipt (#829)", async () => {
+  it("names the participant and fee tier on the CHIP product line, for the receipt (#829)", async () => {
     setThen(mockExistingBuilder, { data: null, error: null });
     setThen(mockPaymentSelectBuilder, {
       data: {
         id: "pay-1",
         registration_id: "reg-1",
         gross_amount_cents: 3300,
+        fee_tier: "early_bird",
         registration: {
           participant: { first_name: "Aina", last_name: "Rahman" },
         },
@@ -698,7 +699,11 @@ describe("POST /api/v1/tournaments/:slug/checkout — resume", () => {
 
     expect(res.status).toBe(201);
     const [product] = mockCreateChipPurchase.mock.calls[0][0].purchase.products;
-    expect(product.name).toMatch(/^Tournament Registration — .+ \(Participant: Aina Rahman\)$/);
+    expect(product.name).toMatch(/^.+ · Player: Aina Rahman · Early Bird entry$/);
+    expect(product.name).not.toContain("MYR");
+    expect(mockPaymentSelectBuilder.select).toHaveBeenCalledWith(
+      expect.stringContaining("fee_tier"),
+    );
     expect(mockPaymentSelectBuilder.select).toHaveBeenCalledWith(
       expect.stringContaining(
         "registration:registrations!registration_id(participant:users!user_id(",
@@ -706,7 +711,7 @@ describe("POST /api/v1/tournaments/:slug/checkout — resume", () => {
     );
   });
 
-  it("falls back to the tournament alone when the participant has no name", async () => {
+  it("falls back to the tournament and the standard tier when the participant has no name", async () => {
     setThen(mockExistingBuilder, { data: null, error: null });
 
     const res = await POST(makeRequest(SLUG, { fee_tier: "standard" }), {
@@ -715,7 +720,8 @@ describe("POST /api/v1/tournaments/:slug/checkout — resume", () => {
 
     expect(res.status).toBe(201);
     const [product] = mockCreateChipPurchase.mock.calls[0][0].purchase.products;
-    expect(product.name).not.toContain("Participant");
+    expect(product.name).not.toContain("Player");
+    expect(product.name).toMatch(/^.+ · Standard entry$/);
   });
 
   it("sends due_strict so the checkout link is unpayable once due passes", async () => {

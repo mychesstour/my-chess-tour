@@ -29,6 +29,7 @@ import { UNDER_18_SELF_ACCOUNT_MESSAGE } from "@/lib/auth/adult-age";
 import { afterResponse } from "@/lib/http/after-response";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { personName } from "@/services/organizations/invitations";
+import { toTitleCase } from "@/app/tournaments/utils";
 import {
   noteAuditActor,
   withAuditContext,
@@ -869,6 +870,7 @@ async function settleFreeRegistration(
 }
 
 interface PaymentParticipant {
+  fee_tier: string | null;
   registration: {
     participant: { first_name: string | null; last_name: string | null } | null;
   } | null;
@@ -878,9 +880,11 @@ function chipProductName(
   tournamentName: string,
   payment: PaymentParticipant,
 ): string {
-  const base = `Tournament Registration — ${tournamentName}`;
   const participant = personName(payment.registration?.participant ?? null);
-  return participant ? `${base} (Participant: ${participant})` : base;
+  const tier = `${toTitleCase(payment.fee_tier ?? "standard")} entry`;
+  return [tournamentName, participant && `Player: ${participant}`, tier]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 async function initiateChipPayment(
@@ -892,7 +896,7 @@ async function initiateChipPayment(
   const { data: payment, error: payErr } = await supabaseAdmin
     .from("payments")
     .select(
-      "id, registration_id, gross_amount_cents, registration:registrations!registration_id(participant:users!user_id(first_name, last_name))",
+      "id, registration_id, gross_amount_cents, fee_tier, registration:registrations!registration_id(participant:users!user_id(first_name, last_name))",
     )
     .eq("id", paymentId)
     .single();
