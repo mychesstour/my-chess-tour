@@ -1,6 +1,9 @@
 import { bindings, defineConfig, defineWorker } from "cf/config";
 import { createWorkersResponseStoreSelfContainedConfig } from "@vinext/cloudflare/cache/config";
 
+const ACCOUNT_ID = "155588e6fa575d7eb41f807a7396fec5";
+const EMAIL_FROM_ADDRESS = "noreply@mychesstour.com";
+
 const targets = {
   staging: {
     worker: "staging",
@@ -48,7 +51,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
   });
 
   return {
-    accountId: "155588e6fa575d7eb41f807a7396fec5",
+    accountId: ACCOUNT_ID,
     worker: defineWorker({
       ...cache,
       name: worker,
@@ -71,8 +74,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
         CHIP_SEND_API_KEY: bindings.secret(),
         CHIP_SEND_API_SECRET: bindings.secret(),
         CHIP_SEND_WEBHOOK_PUBLIC_KEY: bindings.secret(),
-        RESEND_API_KEY: bindings.secret(),
-        RESEND_FROM_EMAIL: bindings.secret(),
+        CLOUDFLARE_EMAIL_API_TOKEN: bindings.secret(),
         UPSTASH_REDIS_REST_URL: bindings.secret(),
         UPSTASH_REDIS_REST_TOKEN: bindings.secret(),
         CRON_SECRET: bindings.secret(),
@@ -81,6 +83,8 @@ export default defineConfig(async ({ mode, isPreview }) => {
         CHIP_SEND_API_URL: bindings.text(vars.CHIP_SEND_API_URL),
         AUDIT_LOG_PRUNE: bindings.text(vars.AUDIT_LOG_PRUNE),
         PRE_LAUNCH: bindings.text(vars.PRE_LAUNCH),
+        CLOUDFLARE_EMAIL_ACCOUNT_ID: bindings.text(ACCOUNT_ID),
+        EMAIL_FROM_ADDRESS: bindings.text(EMAIL_FROM_ADDRESS),
       },
     }),
   };

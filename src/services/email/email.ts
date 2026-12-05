@@ -1,9 +1,6 @@
-import { Resend } from "resend";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { loadTemplate } from "./template-source";
-
-const resend = new Resend(process.env.RESEND_API_KEY!);
-const FROM_ADDRESS = process.env.RESEND_FROM_EMAIL!;
+import { deliverEmail } from "./transport";
 
 function escapeHtml(value: string): string {
   return value
@@ -15,10 +12,12 @@ function escapeHtml(value: string): string {
 }
 
 export async function sendVerificationEmail(email: string, code: string) {
-  const html = loadTemplate("verification.html").replace("{{code}}", code);
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const html = loadTemplate("verification.html")
+    .replace("{{code}}", code)
+    .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: "Your MY Chess Tour verification code",
     html,
@@ -31,13 +30,12 @@ export async function sendVerificationEmail(email: string, code: string) {
 }
 
 export async function sendPasswordResetEmail(email: string, resetLink: string) {
-  const html = loadTemplate("reset-password.html").replace(
-    /\{\{resetLink\}\}/g,
-    resetLink,
-  );
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const html = loadTemplate("reset-password.html")
+    .replace(/\{\{resetLink\}\}/g, resetLink)
+    .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: "Reset your MY Chess Tour password",
     html,
@@ -80,8 +78,7 @@ export async function sendTournamentCancellationEmail(
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{browseUrl\}\}/g, `${siteUrl}/`);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: about
       ? `${params.tournamentName}, which ${about} entered, has been cancelled`
@@ -129,8 +126,7 @@ export async function sendCancellationReviewEmail(
     ? `Your cancellation request for ${params.tournamentName} was approved`
     : `Your cancellation request for ${params.tournamentName} was declined`;
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject,
     html,
@@ -183,8 +179,7 @@ export async function sendBankVerificationEmail(
     ? `Your payout account for ${params.orgName} is verified`
     : `Action needed: we couldn't verify the payout account for ${params.orgName}`;
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject,
     html,
@@ -241,8 +236,7 @@ export async function sendPayoutProcessedEmail(
     ? `Your early payout for ${params.tournamentName} has been sent`
     : `Your payout for ${params.tournamentName} has been sent`;
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject,
     html,
@@ -272,8 +266,7 @@ export async function sendPayoutFailedEmail(
     .replace(/\{\{failureReason\}\}/g, escapeHtml(params.failureReason))
     .replace(/\{\{dashboardUrl\}\}/g, `${siteUrl}/my/organizations`);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: `Action needed: your payout for ${params.tournamentName} failed`,
     html,
@@ -359,8 +352,7 @@ export async function sendPrizeAwardedEmail(
       ? `Action needed: add your bank details to receive your prize from ${params.tournamentName}`
       : `You've been awarded a prize at ${params.tournamentName}`;
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject,
     html,
@@ -409,8 +401,7 @@ export async function sendPrizePaidEmail(
     .replace(/\{\{ctaLabel\}\}/g, receiptUrl ? "View Receipt" : "View Settings")
     .replace(/\{\{settingsUrl\}\}/g, settingsUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: about
       ? `${about}'s prize from ${params.tournamentName} has been sent`
@@ -450,8 +441,7 @@ export async function sendPrizeFundingRequestEmail(
     .replace(/\{\{checkoutUrl\}\}/g, escapeHtml(checkoutUrl))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: `Prize fund payment for ${params.tournamentName}`,
     html,
@@ -483,8 +473,7 @@ export async function sendTournamentListedEmail(
     .replace(/\{\{ctaUrl\}\}/g, escapeHtml(params.tournamentUrl ?? `${siteUrl}/my/organizations`))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: `${params.tournamentName} is now open for registration`,
     html,
@@ -529,8 +518,7 @@ export async function sendPayoutReviewEmail(
     ? `Your early payout request for ${params.tournamentName} was approved`
     : `Your early payout request for ${params.tournamentName} was declined`;
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject,
     html,
@@ -597,8 +585,7 @@ export async function sendAdminPayoutAlertEmail(
     .replace(/\{\{ctaLabel\}\}/g, copy.ctaLabel)
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: `${copy.subject}: ${params.tournamentName}`,
     html,
@@ -630,8 +617,7 @@ export async function sendBeneficiaryNominationEmail(
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{dashboardUrl\}\}/g, dashboardUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: `${params.organizerName} nominated ${params.nomineeName} to receive a tournament payout`,
     html,
@@ -680,8 +666,7 @@ export async function sendOrganizerApplicationReviewEmail(
     ? `${params.organizationName} is approved on MY Chess Tour`
     : `Your application for ${params.organizationName} was declined`;
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject,
     html,
@@ -734,8 +719,7 @@ export async function sendMemberInvitationEmail(
     .replace(/\{\{invitationUrl\}\}/g, escapeHtml(params.invitationUrl))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: `${params.inviterName} invited you to join ${params.organizationName} on MY Chess Tour`,
     html,
@@ -779,8 +763,7 @@ export async function sendInvitationResponseEmail(
     ? `${params.inviteeName} joined ${params.organizationName}`
     : `${params.inviteeName} declined your invitation to ${params.organizationName}`;
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject,
     html,
@@ -808,8 +791,7 @@ export async function sendHelperInvitationEmail(
     .replace(/\{\{invitationUrl\}\}/g, escapeHtml(params.invitationUrl))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: `${params.playerName} asked you to help them on MY Chess Tour`,
     html,
@@ -837,8 +819,7 @@ export async function sendAccountClaimEmail(
     .replace(/\{\{claimUrl\}\}/g, escapeHtml(params.claimUrl))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: `${params.guardianName} is handing your MY Chess Tour record over to you`,
     html,
@@ -971,8 +952,7 @@ export async function sendGuardianshipAgeOutEmail(
     .replace(/\{\{footerReason\}\}/g, escapeHtml(copy.footerReason))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: copy.subject,
     html,
@@ -1053,8 +1033,7 @@ export async function sendOkuReviewEmail(
       ? `We couldn't verify ${about}'s OKU card`
       : "We couldn't verify your OKU card";
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject,
     html,
@@ -1108,8 +1087,7 @@ export async function sendRegistrationConfirmationEmail(
     .replace(/\{\{tournamentUrl\}\}/g, tournamentUrl)
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject: about
       ? `${about} is registered for ${params.tournamentName}`
@@ -1175,8 +1153,7 @@ export async function sendRefundOutcomeEmail(
       ? `Action needed: the refund for ${about}'s entry to ${params.tournamentName} was not completed`
       : `Action needed: your refund for ${params.tournamentName} was not completed`;
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject,
     html,
@@ -1214,8 +1191,7 @@ export async function sendNominationResponseEmail(
     ? `${params.nomineeName} accepted the payout nomination for ${params.tournamentName}`
     : `${params.nomineeName} declined the payout nomination for ${params.tournamentName}`;
 
-  const { error } = await resend.emails.send({
-    from: FROM_ADDRESS,
+  const { error } = await deliverEmail({
     to: email,
     subject,
     html,

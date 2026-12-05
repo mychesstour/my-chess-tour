@@ -39,6 +39,16 @@ describe("email templates", () => {
       expect(count(html, "</div>")).toBe(count(html, "<div"));
     });
 
+    it("has no dead or misspelled site links", () => {
+      expect(html).not.toContain('href="#"');
+      expect(html).not.toContain("mychessstour");
+    });
+
+    it("gives the support address in the footer", () => {
+      const footer = html.slice(html.indexOf("<!-- Footer -->"));
+      expect(footer).toContain(`href="mailto:${SUPPORT_EMAIL}"`);
+    });
+
     it("names only the shared support address", () => {
       const addresses = html.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) ?? [];
       for (const address of addresses) {
@@ -97,6 +107,9 @@ describe("email templates", () => {
     ["account-claim.html", "{{playerName}}"],
     ["helper-invitation.html", "{{playerName}}"],
     ["helper-invitation.html", "{{relationshipLabel}}"],
+    ["reset-password.html", "{{siteUrl}}"],
+    ["verification.html", "{{siteUrl}}"],
+    ["verification.html", "{{code}}"],
   ])("%s renders %s", (name, placeholder) => {
     expect(read(name)).toContain(placeholder);
   });

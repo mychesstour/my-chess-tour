@@ -68,16 +68,6 @@
         text-transform: uppercase;
       }
 
-      .brand-sub {
-        font-family: "Lato", sans-serif;
-        font-weight: 300;
-        font-size: 11px;
-        letter-spacing: 0.3em;
-        color: #7a6e55;
-        text-transform: uppercase;
-        margin-top: 4px;
-      }
-
       /* ── Body ── */
       .body {
         padding: 44px 40px 36px;
@@ -201,7 +191,6 @@
       <div class="header">
         <span class="logo-icon">♔</span>
         <div class="brand-name">MY Chess Tour</div>
-        <div class="brand-sub">Play | Compete | Triumph</div>
       </div>
 
       <!-- Body -->
@@ -210,7 +199,7 @@
         <div class="divider"></div>
 
         <p class="message">
-          Dear {{recipientName}},<br /><br />
+          Hi {{recipientName}},<br /><br />
           {{lead}}
           <span class="tournament">{{tournamentName}}</span> has been cancelled
           and will no longer take place.
@@ -239,6 +228,10 @@
         <p>
           {{footerReason}}<br />
           {{tournamentName}} on <a href="{{browseUrl}}">mychesstour.com</a>.
+        </p>
+        <p style="margin-top: 8px">
+          Questions? Email
+          <a href="mailto:support@mychesstour.com">support@mychesstour.com</a>.
         </p>
       </div>
     </div>

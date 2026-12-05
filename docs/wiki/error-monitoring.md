@@ -165,7 +165,7 @@ Sentry is a processor that receives personal data: error messages can contain a 
 **Still open:**
 
 - Have a second person review the wording before launch, as with #503. That includes whether the US transfer needs anything more under the PDPA's cross-border transfer rules (s129).
-- §7 still doesn't list the other infrastructure providers (Supabase, Netlify, Resend, Upstash). That's a separate decision, because their regions have to be confirmed first.
+- §7 still doesn't list the other infrastructure providers (Supabase, Cloudflare, Upstash). That's a separate decision, because their regions have to be confirmed first.
 
 ### 9. Verify on staging
 

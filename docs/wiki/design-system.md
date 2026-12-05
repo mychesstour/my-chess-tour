@@ -423,15 +423,15 @@ All email templates share the same structural shell. Use the following base layo
   <!-- CONTENT -->
 [footer: bg #0a0a0a, border-top #2e2a1e]
   [footer-board: 4px, 16 spans, muted]
-  Legal / unsubscribe copy (Lato 300, 11px)
+  Why the reader got it, linking the site; then "Questions? Email support@mychesstour.com" (Lato 300, 11px)
 ```
 
 ### Available email templates
 
 All templates are in `src/services/email/templates/`. There are two kinds:
 
-- **Sent by the app through Resend** (`src/services/email/email.ts`): `{{placeholder}}` values are substituted, HTML-escaped, by the sending function. These cover signup verification and password reset, registration confirmation, organizer application results, member invitations and their answers, OKU results, tournament cancellation and its review, bank-account verification, payouts and early-payout reviews, payout nominations, refunds, the prize pool (funding request, tournament listed, prize awarded, prize paid) and admin payout alerts. `src/services/email/__tests__/templates.test.ts` checks each one is complete.
-- **Copies of Supabase Auth dashboard templates**, kept here for version control and not sent by the app: `change-email-address`, `invite-user`, `magic-link` and `reauthentication`. These use Supabase's Go-template tokens (`{{ .ConfirmationURL }}`, `{{ .Token }}`). Edit them here, then paste them into the dashboard.
+- **Sent by the app through Cloudflare Email Service** (`src/services/email/email.ts`): `{{placeholder}}` values are substituted, HTML-escaped, by the sending function. These cover signup verification and password reset, registration confirmation, organizer application results, member invitations and their answers, OKU results, tournament cancellation and its review, bank-account verification, payouts and early-payout reviews, payout nominations, refunds, the prize pool (funding request, tournament listed, prize awarded, prize paid) and admin payout alerts. `src/services/email/__tests__/templates.test.ts` checks each one is complete.
+- **Copies of Supabase Auth dashboard templates**, kept here for version control and not sent by the app: `change-email-address`, `invite-user`, `magic-link` and `reauthentication`. These use Supabase's Go-template tokens (`{{ .ConfirmationURL }}`, `{{ .Token }}`, `{{ .SiteURL }}`). Edit them here, then paste them into the dashboard.
 
 Not built yet: tournament reminders.
 

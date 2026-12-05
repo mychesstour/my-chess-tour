@@ -68,16 +68,6 @@
         text-transform: uppercase;
       }
 
-      .brand-sub {
-        font-family: "Lato", sans-serif;
-        font-weight: 300;
-        font-size: 11px;
-        letter-spacing: 0.3em;
-        color: #7a6e55;
-        text-transform: uppercase;
-        margin-top: 4px;
-      }
-
       /* ── Body ── */
       .body {
         padding: 44px 40px 36px;
@@ -182,7 +172,6 @@
       <div class="header">
         <span class="logo-icon">♔</span>
         <div class="brand-name">MY Chess Tour</div>
-        <div class="brand-sub">Play | Compete | Triumph</div>
       </div>
 
       <!-- Body -->
@@ -201,7 +190,8 @@
 
         <p class="code-note">
           This code will expire shortly.<br />
-          If you didn't initiate this request, you can safely ignore this email.
+          If you didn't do this, someone may be signed in to your account:
+          change your password now.
         </p>
       </div>
 
@@ -215,8 +205,13 @@
         </div>
         <p>
           You received this email because a reauthentication was<br />
-          requested for your account on <a href="#">mychessstour.com</a>.<br />
-          If you didn't request this, please secure your account.
+          requested for your account on
+          <a href="{{ .SiteURL }}">mychesstour.com</a>.<br />
+          If you didn't request this, change your password now.
+        </p>
+        <p style="margin-top: 8px">
+          Questions? Email
+          <a href="mailto:support@mychesstour.com">support@mychesstour.com</a>.
         </p>
       </div>
     </div>
