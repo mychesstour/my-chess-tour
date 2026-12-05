@@ -93,6 +93,7 @@ export interface PendingHelperInvitation {
 
 export interface HelpersOverview {
   can_invite: boolean;
+  acts_for_others: boolean;
   helpers: HelperView[];
   invitations: PendingHelperInvitation[];
   helping: HelperView[];
@@ -164,15 +165,19 @@ export async function loadHelpersOverview(
         : ("pending" as const),
   }));
 
+  const helpingRows = (helpingRes.data ?? []) as unknown as GuardianshipRow[];
+  const actsForOthers = helpingRows.length > 0;
+
   return {
     ok: true,
     data: {
-      can_invite: canInvite,
+      can_invite: canInvite && !actsForOthers,
+      acts_for_others: actsForOthers,
       helpers: ((helpersRes.data ?? []) as unknown as GuardianshipRow[]).map(
         toHelperView,
       ),
       invitations,
-      helping: ((helpingRes.data ?? []) as unknown as GuardianshipRow[])
+      helping: helpingRows
         .filter((row) => row.person?.account_type === "self")
         .map(toHelperView),
     },

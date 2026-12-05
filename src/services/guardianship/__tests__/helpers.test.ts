@@ -153,7 +153,8 @@ describe("loadHelpersOverview", () => {
     const result = await loadHelpersOverview("player", true);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.data.can_invite).toBe(true);
+    expect(result.data.can_invite).toBe(false);
+    expect(result.data.acts_for_others).toBe(true);
     expect(result.data.helpers).toEqual([
       {
         guardianship_id: "g1",
@@ -168,6 +169,49 @@ describe("loadHelpersOverview", () => {
       ["i2", "expired"],
     ]);
     expect(result.data.helping.map((h) => h.guardianship_id)).toEqual(["g2"]);
+  });
+
+  it("lets an eligible player invite only while they act for nobody (#834)", async () => {
+    queues.guardianships = [
+      { data: [], error: null },
+      { data: [], error: null },
+    ];
+    queues.helper_invitations = [{ data: [], error: null }];
+    const result = await loadHelpersOverview("player", true);
+    expect(result.ok && result.data).toMatchObject({
+      can_invite: true,
+      acts_for_others: false,
+    });
+  });
+
+  it("counts a managed dependent as acting for others", async () => {
+    queues.guardianships = [
+      { data: [], error: null },
+      {
+        data: [
+          {
+            id: "g3",
+            relationship: "parent",
+            authorisation_method: null,
+            created_at: "2026-11-03T00:00:00Z",
+            terms_accepted_at: "2026-11-03T00:00:00Z",
+            person: {
+              first_name: "Kai",
+              last_name: "Child",
+              account_type: "managed",
+            },
+          },
+        ],
+        error: null,
+      },
+    ];
+    queues.helper_invitations = [{ data: [], error: null }];
+    const result = await loadHelpersOverview("player", true);
+    expect(result.ok && result.data).toMatchObject({
+      can_invite: false,
+      acts_for_others: true,
+      helping: [],
+    });
   });
 
   it("passes a database error back", async () => {
