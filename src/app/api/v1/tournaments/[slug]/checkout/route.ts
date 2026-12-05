@@ -28,6 +28,7 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { UNDER_18_SELF_ACCOUNT_MESSAGE } from "@/lib/auth/adult-age";
 import { afterResponse } from "@/lib/http/after-response";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
+import { personName } from "@/services/organizations/invitations";
 import {
   noteAuditActor,
   withAuditContext,
@@ -867,6 +868,21 @@ async function settleFreeRegistration(
   );
 }
 
+interface PaymentParticipant {
+  registration: {
+    participant: { first_name: string | null; last_name: string | null } | null;
+  } | null;
+}
+
+function chipProductName(
+  tournamentName: string,
+  payment: PaymentParticipant,
+): string {
+  const base = `Tournament Registration — ${tournamentName}`;
+  const participant = personName(payment.registration?.participant ?? null);
+  return participant ? `${base} (Participant: ${participant})` : base;
+}
+
 async function initiateChipPayment(
   paymentId: string,
   returnTo: ReturnPaths,
@@ -875,7 +891,9 @@ async function initiateChipPayment(
 ): Promise<NextResponse> {
   const { data: payment, error: payErr } = await supabaseAdmin
     .from("payments")
-    .select("id, registration_id, gross_amount_cents")
+    .select(
+      "id, registration_id, gross_amount_cents, registration:registrations!registration_id(participant:users!user_id(first_name, last_name))",
+    )
     .eq("id", paymentId)
     .single();
 
@@ -915,7 +933,10 @@ async function initiateChipPayment(
         due_strict: true,
         products: [
           {
-            name: `Tournament Registration — ${tournamentName}`,
+            name: chipProductName(
+              tournamentName,
+              payment as unknown as PaymentParticipant,
+            ),
             price: payment.gross_amount_cents,
             quantity: "1",
           },
