@@ -208,6 +208,22 @@ Then repeat step 9.1 against production once, right after its first deploy with 
 - **Expected 4xx noise.** Some routes `console.error` on client mistakes (e.g. invalid JSON). Archive those issues with *"until it escalates"* rather than deleting the log line.
 - **Quota.** The free plan includes 5,000 errors a month. Check **Stats** weekly for the first month after launch.
 
+## Cloudflare Workers Logs, Traces and Issues
+
+Once the app runs on Cloudflare Workers, Cloudflare's own observability runs alongside Sentry (#836). It is set in `cloudflare.config.ts` under `worker.observability`, for both the `staging` and `production` Workers, and takes effect on the next deploy:
+
+| Setting | Value | What you get |
+| -- | -- | -- |
+| `logs` | on, invocation logs on, every request | Each request's invocation log plus every `console.*` line, under the Worker's **Observability** tab |
+| `traces` | on, every request | Automatic spans for each fetch to Supabase, CHIP, Upstash and the rest |
+| `issues` | on | Uncaught exceptions, failed invocations, 5xx responses and `console.error` lines, grouped into issues |
+| `redactQueryString` | on | Request URLs in logs and traces lose their query string |
+
+- **Why the query string is redacted.** `/api/v1/auth/callback` receives the sign-in `code` and the email `token_hash` in the query. Path tokens aren't redacted. `/invitations/[token]`, `/helper-invitations/[token]` and `/claim/[token]` still show up in full. Those tokens are single use and only their hashes are stored.
+- **Retention.** 7 days on Workers Paid (3 on Free). From 2026-12-01 logs, traces and Issues share the account's Cloudflare Observability ingestion and storage allowance. Every request is sampled while traffic is low. Lower `headSamplingRate` on `logs` or `traces` if usage grows.
+- **The config wins over the dashboard.** CI deploys with `cf deploy --force`, so a setting changed in the dashboard is reset on the next deploy. Change it here instead.
+- **Privacy policy.** Cloudflare as the host isn't listed in §7 yet. That is the same open item as in step 8.
+
 ## Not covered here
 
 - **Uptime monitoring.** Launch-readiness S6 pairs error monitoring with an uptime check. Sentry errors only fire when the app is up enough to run code. A separate uptime monitor (Sentry Uptime if the plan includes a monitor, otherwise any free external pinger) against `https://www.mychesstour.com` covers the site being down. Tracked in #572.
