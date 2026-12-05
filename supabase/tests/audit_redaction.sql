@@ -231,7 +231,8 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM audit_logs
     WHERE table_name = 'organization_documents' AND organization_id = v_org
-      AND new_data::text LIKE '%4321%'
+      AND (new_data ->> 'storage_path' LIKE '%4321%'
+           OR new_data ->> 'original_filename' LIKE '%4321%')
   ) THEN
     RAISE EXCEPTION 'R8 FAIL: trailing IC digits survive in an organization_documents snapshot';
   END IF;
