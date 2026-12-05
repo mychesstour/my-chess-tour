@@ -21,5 +21,6 @@ jobs:
   age-outs:
     name: Notify and end aged-out guardianships
     uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
     with:
       route: guardianships

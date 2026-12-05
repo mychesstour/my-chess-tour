@@ -26,6 +26,7 @@ jobs:
   sweep:
     name: Trigger the daily payout run
     uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
     with:
       route: payouts
       # The route can take up to its 300s maxDuration.

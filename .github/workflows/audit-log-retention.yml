@@ -27,6 +27,7 @@ jobs:
   prune:
     name: Prune audit logs past retention
     uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
     with:
       route: audit-logs
       max-time: 70

@@ -14,6 +14,7 @@ jobs:
   refresh:
     name: Trigger monthly FIDE rating sync
     uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
     with:
       route: fide-ratings
       # The route can take up to its 300s maxDuration.
