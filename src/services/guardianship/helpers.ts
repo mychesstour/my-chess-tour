@@ -231,6 +231,20 @@ export function helperErrorResponse(
       403,
     );
   }
+  if (is("HELPER_HAS_DEPENDENTS")) {
+    return respond(
+      "HELPER_HAS_DEPENDENTS",
+      "A player who acts for others, for dependents or as someone's helper, can't have a helper.",
+      409,
+    );
+  }
+  if (is("GUARDIAN_HAS_HELPER")) {
+    return respond(
+      "GUARDIAN_HAS_HELPER",
+      "You have a helper on your own account, so you can't act for another player.",
+      409,
+    );
+  }
   if (is("HELPER_NOT_ELIGIBLE")) {
     return respond(
       "FORBIDDEN",

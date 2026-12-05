@@ -201,6 +201,8 @@ describe("helperErrorResponse", () => {
     ["HELPER_ALREADY_ACTIVE: x", 409],
     ["HELPER_INVITE_NOT_ALLOWED: x", 403],
     ["HELPER_NOT_ELIGIBLE: x", 403],
+    ["HELPER_HAS_DEPENDENTS: x", 409],
+    ["GUARDIAN_HAS_HELPER: x", 409],
     ["GUARDIANSHIP_LIMIT_REACHED: x", 422],
     ["INVALID_HELPER_INVITATION: x", 400],
   ])("maps %s to %i", (message, status) => {
