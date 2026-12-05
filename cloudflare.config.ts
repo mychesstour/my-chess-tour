@@ -59,6 +59,13 @@ export default defineConfig(async ({ mode, isPreview }) => {
       compatibilityDate: "2026-11-26",
       compatibilityFlags: ["nodejs_compat"],
       placement: { mode: "smart" },
+      observability: {
+        enabled: true,
+        redactQueryString: true,
+        logs: { enabled: true, invocationLogs: true, headSamplingRate: 1 },
+        traces: { enabled: true, headSamplingRate: 1 },
+        issues: { enabled: true },
+      },
       assets: {
         htmlHandling: "none",
         notFoundHandling: "none",
